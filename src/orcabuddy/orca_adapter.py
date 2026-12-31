@@ -33,7 +33,7 @@ from . import service as svc
 from . import ui
 from .camera_relay import RELAY_ORIGIN
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 AGENT_CAPABILITY = "OrcaBuddy printer agent"
 PAGE_CAPABILITY = "OrcaBuddy"
 # Up to 0.7.0 this plugin was orca-bambuddy: its settings are stored under this name.
