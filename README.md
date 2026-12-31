@@ -7,13 +7,13 @@
 **Print from OrcaSlicer through Bambuddy. Slice in OrcaSlicer, print through your self-hosted [Bambuddy](https://github.com/maziggy/bambuddy) server,
 and watch your printers without leaving the slicer.**
 
-[![Build](https://github.com/clawntl/orca-bambuddy/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/clawntl/orca-bambuddy/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/clawntl/orca-bambuddy)](https://github.com/clawntl/orca-bambuddy/releases/latest)
+[![Build](https://github.com/clawntl/OrcaBuddy/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/clawntl/OrcaBuddy/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/clawntl/OrcaBuddy)](https://github.com/clawntl/OrcaBuddy/releases/latest)
 [![OrcaSlicer 2.5](https://img.shields.io/badge/OrcaSlicer-2.5-009688)](#compatibility)
 [![Bambuddy 1.2.5.7+](https://img.shields.io/badge/Bambuddy-1.2.5.7%2B-00ae42)](#compatibility)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-[**Download**](https://github.com/clawntl/orca-bambuddy/releases/latest) ·
+[**Download**](https://github.com/clawntl/OrcaBuddy/releases/latest) ·
 [**Get started**](docs/getting-started.md) ·
 [**Guides**](#documentation) ·
 [**Troubleshooting**](docs/troubleshooting.md)
@@ -44,7 +44,7 @@ and watch your printers without leaving the slicer.**
 You need OrcaSlicer 2.5, a running Bambuddy server, and about ten minutes.
 
 1. **Download** `orcabuddy_any.whl` from the
-   [latest release](https://github.com/clawntl/orca-bambuddy/releases/latest).
+   [latest release](https://github.com/clawntl/OrcaBuddy/releases/latest).
 2. **Install** it in OrcaSlicer: **Plugins > Install plugin ▾ > Install local plugin**. Tick
    **Activate**, restart, and answer **Yes** to the permission request.
 3. **Connect:** create an API key in Bambuddy, enter it with Bambuddy's address in the **OrcaBuddy**
@@ -98,7 +98,7 @@ OrcaSlicer's data folder. Give the key only the
 
 Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the tests, build the
 plugin and find your way around the code. Changes are listed with each
-[release](https://github.com/clawntl/orca-bambuddy/releases).
+[release](https://github.com/clawntl/OrcaBuddy/releases).
 
 ## Credits and licence
 

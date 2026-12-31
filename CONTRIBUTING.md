@@ -8,8 +8,8 @@ direction can be discussed.
 You need Python 3.10 or later and nothing else: the plugin and its tests use only the standard library.
 
 ```
-git clone https://github.com/clawntl/orca-bambuddy.git
-cd orca-bambuddy
+git clone https://github.com/clawntl/OrcaBuddy.git
+cd OrcaBuddy
 python3 -m unittest discover -s tests
 ```
 

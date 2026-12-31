@@ -20,7 +20,7 @@ a few times, because it loads plugins, permissions and presets only when it star
 ## 1. Install the plugin
 
 1. Download `orcabuddy_any.whl` from the
-   [latest release](https://github.com/clawntl/orca-bambuddy/releases/latest). Keep the file name:
+   [latest release](https://github.com/clawntl/OrcaBuddy/releases/latest). Keep the file name:
    OrcaSlicer files your settings under it.
 2. In OrcaSlicer open the menu (the small arrow next to **File**) and choose **Plugins**. On macOS it is
    in the **File** menu.
