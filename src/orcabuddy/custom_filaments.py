@@ -136,7 +136,7 @@ def nozzles_of(names: list[str]) -> list[str]:
 
 
 def overview(filaments: list[UserFilament]) -> list[dict]:
-    """The user's filaments for the Bambuddy tab, one row per name.
+    """The user's filaments for the OrcaBuddy tab, one row per name.
 
     state: "ready" (syncs), "restart" (written, not loaded by OrcaSlicer yet) or "copy" (cannot
     sync); ``preset`` is the preset to make a stand-alone filament from.

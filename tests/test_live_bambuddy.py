@@ -14,8 +14,8 @@ import unittest
 
 from fakes import FIXTURES
 
-from orca_bambuddy.bambuddy import BambuddyClient, BambuddyError, Connection
-from orca_bambuddy.service import test_connection as run_connection_test
+from orcabuddy.bambuddy import BambuddyClient, BambuddyError, Connection
+from orcabuddy.service import test_connection as run_connection_test
 
 URL = os.environ.get("BAMBUDDY_TEST_URL", "")
 KEY = os.environ.get("BAMBUDDY_TEST_KEY", "")
@@ -41,7 +41,7 @@ class LiveTest(unittest.TestCase):
                 self.assertNotIn("access_code", p)
 
     def test_upload_and_staged_queue_item(self):
-        resp = self.client.upload_library_file(os.path.join(FIXTURES, "cube_x1c.gcode.3mf"), "orca-bambuddy-test.gcode.3mf")
+        resp = self.client.upload_library_file(os.path.join(FIXTURES, "cube_x1c.gcode.3mf"), "orcabuddy-test.gcode.3mf")
         try:
             self.assertEqual(resp["file_type"], "gcode.3mf")
             info = self.client.library_file(resp["id"])

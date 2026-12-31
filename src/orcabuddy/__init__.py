@@ -10,4 +10,4 @@ except ImportError:
     orca = None
 
 if orca is not None:
-    from .orca_adapter import BambuddyPlugin  # noqa: F401 - @orca.plugin registers it
+    from .orca_adapter import OrcaBuddyPlugin  # noqa: F401 - @orca.plugin registers it

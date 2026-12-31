@@ -24,7 +24,7 @@ must be one that **both** programs know:
 
 1. In OrcaSlicer select your Bambuddy printer preset, and tick the filaments you use in OrcaSlicer's
    filament selection. Your own filaments are always included.
-2. In the **Bambuddy** tab open **Filaments** and press **Send to Bambuddy**. The plugin writes the file
+2. In the **OrcaBuddy** tab open **Filaments** and press **Send to Bambuddy**. The plugin writes the file
    `bambuddy-filaments.zip`. **Show the file in its folder** opens its folder.
 3. In Bambuddy open **Profiles > Local Profiles**, choose **Import Profiles**, and add that file.
 4. Tell Bambuddy what is in the AMS: set each slot with **Configure AMS Slot**, or give your spools these

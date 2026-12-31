@@ -18,11 +18,11 @@ from fakes import FakeHost, FakeServer, bambuddy_routes
 from test_filament_export import candidate, serialize
 from test_permissions import fake_orca
 
-from orca_bambuddy import bambu_dialect as bd
-from orca_bambuddy import custom_filaments as cf
-from orca_bambuddy import filament_export as fe
-from orca_bambuddy import service as svc
-from orca_bambuddy.bambuddy import BambuddyClient, Connection
+from orcabuddy import bambu_dialect as bd
+from orcabuddy import custom_filaments as cf
+from orcabuddy import filament_export as fe
+from orcabuddy import service as svc
+from orcabuddy.bambuddy import BambuddyClient, Connection
 
 SIZES = ("0.2", "0.4", "0.6", "0.8")
 P1S = [f"Bambu Lab P1S {n} nozzle" for n in SIZES]
@@ -375,7 +375,7 @@ class PageTest(unittest.TestCase):
         self.server = FakeServer()
         self.addCleanup(self.server.close)
         bambuddy_routes(self.server, printers=[{"id": 1, "name": "P1S", "model": "P1S", "serial_number": "01P", "is_active": True}])
-        self.addCleanup(sys.modules.pop, "orca_bambuddy.orca_adapter", None)
+        self.addCleanup(sys.modules.pop, "orcabuddy.orca_adapter", None)
         self.start()
 
     def start(self):
@@ -398,10 +398,10 @@ class PageTest(unittest.TestCase):
         orca.host.preset_bundle = lambda: bundle
         orca.host.app_info = lambda: {"is_signed_in": False, "is_bambu_signed_in": False}
         with mock.patch.dict(sys.modules, {"orca": orca}):
-            sys.modules.pop("orca_bambuddy.orca_adapter", None)
-            adapter = importlib.import_module("orca_bambuddy.orca_adapter")
+            sys.modules.pop("orcabuddy.orca_adapter", None)
+            adapter = importlib.import_module("orcabuddy.orca_adapter")
         adapter.plugin_location = lambda: (os.path.join(self.dir, "orca_plugins"), "key", "")
-        self.page = adapter.BambuddyPage()
+        self.page = adapter.OrcaBuddyPage()
         self.messages = []
         self.page.post_message = self.messages.append
         self.page.on_load()

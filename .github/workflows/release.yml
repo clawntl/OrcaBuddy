@@ -1,8 +1,8 @@
 name: Release
 
 # Releases a version: tests, checks the tag against __version__ in
-# src/orca_bambuddy/orca_adapter.py, attaches the wheel to the GitHub release and, when the
-# repository variable ORCACLOUD_PUBLISH is "true", publishes the same wheel as a new version of
+# src/orcabuddy/orca_adapter.py, attaches the wheel to the GitHub release and, when the
+# repository variable ORCACLOUD_PUBLISH_URL is set, publishes the same wheel as a new version of
 # the plugin on OrcaCloud.
 #
 # Three ways to start it:
@@ -20,7 +20,8 @@ name: Release
 #
 # OrcaCloud publishing uses trusted publishing (GitHub OIDC), so there are no secrets: connect
 # this repository to the plugin first (OrcaCloud > Plugins > Shared Plugins > the plugin > Edit
-# plugin > GitHub publishing). The publish step follows the workflow from OrcaCloud's help guide
+# plugin > GitHub publishing) and copy the Release workflow URL shown there into the variable
+# ORCACLOUD_PUBLISH_URL. The publish step follows the workflow from OrcaCloud's help guide
 # (https://cloud.orcaslicer.com/wiki/, "Publish from GitHub").
 on:
   workflow_dispatch:
@@ -53,7 +54,7 @@ jobs:
   release:
     runs-on: ubuntu-24.04
     env:
-      PLUGIN_FILES: dist/orca_bambuddy_any.whl
+      PLUGIN_FILES: dist/orcabuddy_any.whl
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Manual runs release the default branch only
@@ -71,7 +72,7 @@ jobs:
         env:
           BUMP: ${{ inputs.bump }}
         run: |
-          current=$(python -c "import re,pathlib;print(re.search(r'__version__ = \"([^\"]+)\"', pathlib.Path('src/orca_bambuddy/orca_adapter.py').read_text()).group(1))")
+          current=$(python -c "import re,pathlib;print(re.search(r'__version__ = \"([^\"]+)\"', pathlib.Path('src/orcabuddy/orca_adapter.py').read_text()).group(1))")
           version="$current"
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$BUMP" != "current" ]; then
             last=$(git ls-remote --tags --refs origin | sed -n 's#.*refs/tags/v\([0-9]*\.[0-9]*\.[0-9]*\)$#\1#p' | sort -V | tail -n 1)
@@ -108,7 +109,7 @@ jobs:
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-              echo "$TAG is already released. Raise __version__ in src/orca_bambuddy/orca_adapter.py first." >&2
+              echo "$TAG is already released. Raise __version__ in src/orcabuddy/orca_adapter.py first." >&2
               exit 1
             fi
             echo "Release $TAG exists; the run for the published release handles it."
@@ -123,7 +124,7 @@ jobs:
         run: |
           python - <<'PY'
           import os, pathlib, re
-          p = pathlib.Path("src/orca_bambuddy/orca_adapter.py")
+          p = pathlib.Path("src/orcabuddy/orca_adapter.py")
           p.write_text(re.sub(r'__version__ = "[^"]+"', f'__version__ = "{os.environ["VERSION"]}"', p.read_text(), count=1))
           PY
           git diff --stat
@@ -169,7 +170,9 @@ jobs:
         run: gh release upload "$TAG" $PLUGIN_FILES --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Publish release to OrcaCloud
-        if: steps.existing.outputs.skip != 'true' && vars.ORCACLOUD_PUBLISH == 'true'
+        if: steps.existing.outputs.skip != 'true' && vars.ORCACLOUD_PUBLISH_URL != ''
+        env:
+          PUBLISH_URL: ${{ vars.ORCACLOUD_PUBLISH_URL }}
         run: |
           set -euo pipefail
           oidc_token="$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
@@ -193,7 +196,11 @@ jobs:
           status="$(curl -sS -o response.json -w '%{http_code}' \
             -H "Authorization: Bearer $oidc_token" \
             "${args[@]}" \
-            https://api.orcaslicer.com/api/v1/plugin-publish/releases)"
-          cat response.json
-          echo
-          [ "$status" = "201" ]
+            "$PUBLISH_URL")"
+          # The log is public: status and version only, not the whole response (OrcaCloud's guide).
+          if [ "$status" != "201" ]; then
+            echo "Publish failed with HTTP $status" >&2
+            jq -c '.error // .' response.json >&2 || true
+            exit 1
+          fi
+          jq -c --arg status "$status" '{status: $status, version}' response.json

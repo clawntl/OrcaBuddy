@@ -8,8 +8,8 @@ import urllib.request
 
 from fakes import FakeServer
 
-from orca_bambuddy.bambuddy import BambuddyClient, Connection
-from orca_bambuddy.camera_relay import NO_PICTURE, CameraRelay
+from orcabuddy.bambuddy import BambuddyClient, Connection
+from orcabuddy.camera_relay import NO_PICTURE, CameraRelay
 
 MJPEG = "multipart/x-mixed-replace; boundary=frame"
 FRAMES = b"--frame\r\nContent-Type: image/jpeg\r\n\r\n\xff\xd8one\xff\xd9\r\n--frame\r\nContent-Type: image/jpeg\r\n\r\n\xff\xd8two\xff\xd9\r\n"

@@ -2,16 +2,16 @@
 
 | Where | Good for |
 |---|---|
-| [Bambuddy tab > Printers](#all-printers-at-a-glance) | all printers at a glance |
+| [OrcaBuddy tab > Printers](#all-printers-at-a-glance) | all printers at a glance |
 | [Device tab](#one-printer-in-the-device-tab) | one printer in detail, with live camera and filament sync |
 | [Device (Web) tab](#bambuddy-in-the-device-web-tab) | everything Bambuddy can do |
-| [Bambuddy tab > Queue](#the-print-queue) | starting, stopping and reordering jobs |
+| [OrcaBuddy tab > Queue](#the-print-queue) | starting, stopping and reordering jobs |
 
 ## All printers at a glance
 
 ![The Printers page with three printer cards](images/printers.png)
 
-**Printers** in the Bambuddy tab shows a card for each printer: state, job, progress, layer, remaining
+**Printers** in the OrcaBuddy tab shows a card for each printer: state, job, progress, layer, remaining
 time, loaded filaments, temperatures and errors. The ring marks the slot in use.
 
 - Click a card for a **camera snapshot**. **Refresh camera** takes a new one; click the picture to enlarge it.
@@ -58,7 +58,7 @@ you.
 
 ![The Queue page with a printing job and three waiting jobs](images/queue.png)
 
-**Queue** in the Bambuddy tab shows what is printing and what waits, in Bambuddy's order. Which buttons
+**Queue** in the OrcaBuddy tab shows what is printing and what waits, in Bambuddy's order. Which buttons
 you see depends on the job and on the API key's permissions.
 
 | To | Do this |

@@ -5,7 +5,7 @@ There are two ways to send a plate to Bambuddy:
 | | Use it when |
 |---|---|
 | [OrcaSlicer's Print and Send buttons](#print-with-orcaslicers-buttons) | you have done [step 4 of Getting started](getting-started.md#4-turn-on-the-print-and-send-buttons). This is the usual way |
-| [The Send page of the Bambuddy tab](#send-an-exported-file) | you don't want to turn on printer agents, or want *any printer of this model* |
+| [The Send page of the OrcaBuddy tab](#send-an-exported-file) | you don't want to turn on printer agents, or want *any printer of this model* |
 
 Either way Bambuddy gets the sliced file (`.gcode.3mf`) with its pictures, plates and filaments.
 
@@ -91,7 +91,7 @@ Bambuddy cannot run.
 
 1. Slice, then choose **File > Export > Export plate sliced file** (or **Export all plate sliced
    file**) and save into your export folder. That is `~/Downloads` unless you change it in **Setup**.
-2. In the **Bambuddy** tab open **Send** and pick the file under **Recent exports**. For a file elsewhere,
+2. In the **OrcaBuddy** tab open **Send** and pick the file under **Recent exports**. For a file elsewhere,
    enter its path and press **Load**.
 3. Check the printer the plugin chose. It takes the one you used last with this printer preset, then the
    only matching printer, then one that is idle.

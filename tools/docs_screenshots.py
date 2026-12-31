@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
-from orca_bambuddy import service, ui  # noqa: E402
+from orcabuddy import service, ui  # noqa: E402
 
 OUT = ROOT / "docs" / "images"
 SCALE = 1.6

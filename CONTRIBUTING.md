@@ -36,7 +36,7 @@ To try a build in OrcaSlicer, [install the wheel](docs/getting-started.md#1-inst
 
 ## Where things are
 
-All in `src/orca_bambuddy/`:
+All in `src/orcabuddy/`:
 
 | File | Contents |
 |---|---|
@@ -67,7 +67,7 @@ the way it does, and what was tested. Read it before you change how the plugin t
 ## Continuous integration
 
 `build.yml` runs the tests on Python 3.10 to 3.13 and builds the wheel for every push and pull request. The
-wheel is attached to the run as *orca-bambuddy-wheel*. In a new fork, turn on Actions once in its **Actions**
+wheel is attached to the run as *orcabuddy-wheel*. In a new fork, turn on Actions once in its **Actions**
 tab.
 
 Maintainers: see [Releasing](docs/releasing.md).

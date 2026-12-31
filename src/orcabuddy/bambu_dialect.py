@@ -17,7 +17,7 @@ from .filament_export import filament_name, library_filament_id
 from .filament_ids import BAMBU_TO_ORCA
 from .matching import normalize_model
 
-AGENT_ID = "bambuddy"
+AGENT_ID = "orcabuddy"
 DEV_ID_PREFIX = "bambuddy-"
 
 # Bambuddy short model name -> model_id of OrcaSlicer's Bambu Lab printer profiles

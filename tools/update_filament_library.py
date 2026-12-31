@@ -1,4 +1,4 @@
-"""Regenerate src/orca_bambuddy/filament_library.py from an OrcaSlicer checkout.
+"""Regenerate src/orcabuddy/filament_library.py from an OrcaSlicer checkout.
 
 Usage:
     python3 tools/update_filament_library.py PATH_TO_ORCASLICER
@@ -36,7 +36,7 @@ import sys
 from collections import defaultdict
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / "src" / "orca_bambuddy" / "filament_library.py"
+OUT = ROOT / "src" / "orcabuddy" / "filament_library.py"
 LIBRARY = "OrcaFilamentLibrary"
 
 ADD = re.compile(r'this->add(?:_nullable)?\("([A-Za-z0-9_]+)",\s*(co[A-Za-z]+)\)')

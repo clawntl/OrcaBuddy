@@ -19,16 +19,16 @@ a few times, because it loads plugins, permissions and presets only when it star
 
 ## 1. Install the plugin
 
-1. Download `orca_bambuddy_any.whl` from the
+1. Download `orcabuddy_any.whl` from the
    [latest release](https://github.com/clawntl/orca-bambuddy/releases/latest). Keep the file name:
    OrcaSlicer files your settings under it.
 2. In OrcaSlicer open the menu (the small arrow next to **File**) and choose **Plugins**. On macOS it is
    in the **File** menu.
 3. Open the arrow next to **Install plugin**, choose **Install local plugin**, and pick the file.
-4. Tick **Activate** next to *orca-bambuddy*.
+4. Tick **Activate** next to *OrcaBuddy*.
 5. Restart OrcaSlicer. It asks for permissions: answer **Yes**.
 
-**Check:** a **Bambuddy** tab appears next to Prepare, Preview, Device and Project.
+**Check:** a **OrcaBuddy** tab appears next to Prepare, Preview, Device and Project.
 
 <details>
 <summary>What the permissions are for</summary>
@@ -62,7 +62,7 @@ If you answer **No**, the plugin does not load.
    | **Read Status** | printers, their status, the queue, the camera |
    | **Manage Queue** | **Print now** and **Add to queue** |
    | **Manage Library** | uploading the sliced file |
-   | **Control Printer** (optional) | **Mark plate as cleared** (Bambuddy tab and send dialog) and the smart plug switch; without it they are hidden |
+   | **Control Printer** (optional) | **Mark plate as cleared** (OrcaBuddy tab and send dialog) and the smart plug switch; without it they are hidden |
 
 4. Copy the key now. Bambuddy shows it only once.
 
@@ -74,13 +74,13 @@ If authentication is turned off in Bambuddy, the plugin works without a key.
 
 ## 3. Connect the plugin
 
-1. In OrcaSlicer open the **Bambuddy** tab, then **Setup**.
+1. In OrcaSlicer open the **OrcaBuddy** tab, then **Setup**.
 2. **Bambuddy URL**: the address you open Bambuddy at, without `/api/v1`.
 3. **API key**: paste the key.
 4. Press **Save** below the connection settings.
 5. **Restart OrcaSlicer** and answer **Yes** again. It now asks for network access to your Bambuddy
    host, which it could not know before.
-6. Open the **Bambuddy** tab and press **Test connection**.
+6. Open the **OrcaBuddy** tab and press **Test connection**.
 
 ![The Setup page after a successful connection test, with the connection settings below](images/setup-connection.png)
 
@@ -95,7 +95,7 @@ Is Bambuddy behind Cloudflare Access, another reverse proxy, or your own certifi
 OrcaSlicer can hand a print to a *printer agent* instead of a printer. This plugin is one.
 
 1. Open **Preferences > Developer** and tick **Use printer agents instead of print hosts**.
-2. In the **Bambuddy** tab open **Setup**, scroll to **OrcaSlicer's Print and Send buttons**, and press
+2. In the **OrcaBuddy** tab open **Setup**, scroll to **OrcaSlicer's Print and Send buttons**, and press
    **Create or update presets**.
 3. Restart OrcaSlicer.
 4. Select the new printer preset for your printer and nozzle, for example
@@ -123,14 +123,14 @@ OrcaSlicer since then counts as yours and is never changed or deleted.
 
 1. Select your Bambu Lab printer preset and open its settings with the pencil icon.
 2. Switch to **Advanced** mode.
-3. In **Basic information > Advanced** set **Printer Agent** to **Bambuddy**.
+3. In **Basic information > Advanced** set **Printer Agent** to **OrcaBuddy**.
 4. Leave the **print host** address empty. With one set, OrcaSlicer connects to that address instead
    of a Bambuddy printer.
 5. Save the preset, then restart OrcaSlicer or select another preset and this one again.
 
 You need one such preset for each printer model. OrcaSlicer's nozzle size switch looks for a preset
 with the same name and the new size, so from a single preset of your own it falls back to the system
-preset, which has no Bambuddy agent. The presets the plugin creates avoid that.
+preset, which has no OrcaBuddy agent. The presets the plugin creates avoid that.
 
 </details>
 
@@ -144,7 +144,7 @@ preset, which has no Bambuddy agent. The presets the plugin creates avoid that.
 
 **Why are my printers listed again?** OrcaSlicer keeps a separate printer list for each printer agent.
 While a Bambuddy preset is selected, you see the printers Bambuddy reports. Printers you added through
-Bambu Lab's own connection come back when you select a preset without the Bambuddy agent.
+Bambu Lab's own connection come back when you select a preset without the OrcaBuddy agent.
 
 ## 6. Print something
 
@@ -160,7 +160,7 @@ Bambu Lab's own connection come back when you select a preset without the Bambud
 
 ## Update the plugin
 
-1. Download the new `orca_bambuddy_any.whl` and install it as in [step 1](#1-install-the-plugin). Your
+1. Download the new `orcabuddy_any.whl` and install it as in [step 1](#1-install-the-plugin). Your
    settings stay.
 2. Restart OrcaSlicer and answer **Yes** to the permission request.
 3. Open **Setup**. If a preset shows **Update**, press **Create or update presets** and restart again.
@@ -168,6 +168,21 @@ Bambu Lab's own connection come back when you select a preset without the Bambud
 OrcaSlicer keeps a local install and one from OrcaCloud apart, each with its own settings. When you
 switch, the new one takes over the old one's settings the first time it starts, and says so.
 Deactivate or remove the old one afterwards.
+
+## Switch from orca-bambuddy (0.7.0 or older)
+
+OrcaBuddy is the new name of this plugin. OrcaSlicer sees it as a different plugin, so install it once by
+hand:
+
+1. Install `orcabuddy_any.whl` as in [step 1](#1-install-the-plugin), and untick **Activate** next to
+   *orca-bambuddy*.
+2. Restart OrcaSlicer and answer **Yes** to the permission request. OrcaBuddy takes over your settings and
+   says so.
+3. In the **OrcaBuddy** tab open **Setup** and press **Create or update presets**. Your *… - Bambuddy*
+   presets keep their names. In a preset you made yourself under another name, set **Printer Agent** to
+   **OrcaBuddy**.
+4. Restart OrcaSlicer. It may ask for the printer's access code again: type anything.
+5. When all works, remove *orca-bambuddy* in **Plugins**.
 
 ## Change the Bambuddy address
 

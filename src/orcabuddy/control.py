@@ -1,4 +1,4 @@
-"""Queue, plate and power controls of the Bambuddy tab.
+"""Queue, plate and power controls of the OrcaBuddy tab.
 
 Which controls a queue item gets, and the checks made again right before each write, follow
 BamDock's queue_workflow.py, smart_plugs.py and dock.py (MIT, see NOTICE). Bambuddy enforces the

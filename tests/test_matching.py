@@ -2,8 +2,8 @@ import unittest
 
 import fakes  # noqa: F401 - puts src/ on sys.path
 
-from orca_bambuddy import matching
-from orca_bambuddy.matching import check_target, choose, models_compatible, normalize_model
+from orcabuddy import matching
+from orcabuddy.matching import check_target, choose, models_compatible, normalize_model
 
 
 def printer(pid, name, model, ip="", active=True):
