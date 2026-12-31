@@ -480,6 +480,11 @@ def choose_action(file_label: str, target_label: str, default: str, options: dic
     ``options`` come from Service.send_options. None means cancel."""
     done = threading.Event()
     answer: dict = {}
+    window = None
+
+    def on_message(data):
+        if isinstance(data, dict) and data.get("type") == "clear_plate":
+            options["clear_plate"](lambda ok, message: window.post({"type": "plate", "ok": ok, "message": message}))
 
     def on_submit(data):
         answer.update(data if isinstance(data, dict) else {})
@@ -499,11 +504,12 @@ def choose_action(file_label: str, target_label: str, default: str, options: dic
     context = {
         "file": file_label, "target": target_label, "default": default, "preset": options.get("preset") or {},
         "folders": folders, "billing": billing, "plug": bool(options.get("plug")),
+        "busy": options.get("busy"), "plate": options.get("plate"),
     }
-    rows = bool(folders) + bool(billing.get("enabled")) + bool(options.get("plug"))
-    orca.host.ui.create_window(
+    rows = sum(map(bool, (folders, billing.get("enabled"), options.get("plug"), options.get("busy"), options.get("plate"))))
+    window = orca.host.ui.create_window(
         html=ui.chooser_html(context), title="Send to Bambuddy", width=540, height=340 + 46 * rows,
-        on_close=on_close, style=orca.host.ui.WINDOW_MODAL, on_submit=on_submit,
+        on_message=on_message, on_close=on_close, style=orca.host.ui.WINDOW_MODAL, on_submit=on_submit,
     )
     while not done.wait(0.2):
         if cancelled():

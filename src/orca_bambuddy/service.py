@@ -68,6 +68,8 @@ TRACK_MAX_AGE_S = 24 * 3600
 PRINTER_LIST_INTERVAL_S = 60
 ANNOUNCE_INTERVAL_S = 30
 DEVICE_PUSH_INTERVAL_S = 3
+# The Device tab reads the camera URL every second while it is on screen (MonitorPanel::on_timer).
+DEVICE_TAB_TIMEOUT_S = 3
 # OrcaSlicer marks a LAN printer disconnected after 30 s without a message
 # (DISCONNECT_TIMEOUT), so a status request of the Device tab must not take longer.
 DEVICE_STATUS_TIMEOUT_S = 8
@@ -602,7 +604,7 @@ class Service:
             if self.agent.live and now >= self.agent.next_announce:
                 self.agent.next_announce = now + ANNOUNCE_INTERVAL_S
                 self._safely(self.agent_announce)
-            if self.agent.connected and now >= self.agent.next_push:
+            if self.agent.connected and (now >= self.agent.next_push or self.device_tab_visible != self.agent.real_state_sent):
                 self.agent.next_push = now + DEVICE_PUSH_INTERVAL_S
                 self._safely(self.agent_push_status)
 
@@ -684,7 +686,7 @@ class Service:
             return
         ident = self.identity(client)
         waiting = any(st.get("awaiting_plate_clear") is True for st in statuses.values())
-        plate_required = waiting and self._plate_clear_required(client)
+        plate_required = waiting and self._plate_clear_required(client)  # the general setting
         views = []
         for p in printers:
             st = statuses.get(p["id"]) or {}
@@ -692,7 +694,7 @@ class Service:
             view["slots"] = slots_view(st, self.slot_presets(client, p["id"], st)) if st else []
             # Bambuddy holds the queue only while its "require plate clear" setting is on.
             view["can_clear_plate"] = (
-                plate_required and st.get("awaiting_plate_clear") is True and control.can(ident, "printers:clear_plate")
+                st.get("awaiting_plate_clear") is True and plate_check_of(p, plate_required) and control.can(ident, "printers:clear_plate")
             )
             view["power"] = self._plug(client, p["id"]) if control.can(ident, "smart_plugs:read") else None
             view["can_switch_power"] = control.can(ident, "smart_plugs:control")
@@ -1421,7 +1423,15 @@ class Service:
         else:  # no second request (and timeout) while Bambuddy does not answer
             slot_presets = (self._slot_presets.get(printer["id"]) or (0, (), {}))[2]
         a.sequence += 1
-        a.emit("local_message", dev, bd.push_status(status, a.sequence, a.dual[dev], slot_presets, self.own_filament_ids))
+        # The Device tab gets the real state. While it is hidden a busy printer is reported as
+        # idle, or OrcaSlicer's print dialog would refuse a job that Bambuddy can queue.
+        a.real_state_sent = self.device_tab_visible
+        a.emit("local_message", dev, bd.push_status(status, a.sequence, a.dual[dev], slot_presets, self.own_filament_ids,
+                                                    accept_jobs=not a.real_state_sent))
+
+    @property
+    def device_tab_visible(self) -> bool:
+        return time.monotonic() - self.agent.device_tab_seen < DEVICE_TAB_TIMEOUT_S
 
     def slot_presets(self, client: BambuddyClient, printer_id: int, status: dict) -> dict:
         """Bambuddy's slot presets of a printer, for the filament ids the Device tab reports.
@@ -1484,7 +1494,9 @@ class Service:
         """The camera URL of the connected printer, "" for none. OrcaSlicer reads it on the UI
         thread at every Device tab update, so it comes from memory; it stays the same for a
         printer, because a changed URL stops a playing stream (MediaPlayCtrl::SetMachineObject).
-        Empty until the relay is listening, which is the next update after the first call."""
+        Empty until the relay is listening, which is the next update after the first call.
+        The call also tells that the Device tab is on screen, see agent_push_status."""
+        self.agent.device_tab_seen = time.monotonic()
         printer = bd.find_printer(self._printers, self.agent.connected or "")
         if printer is None or self.client is None or not self._start_relay() or not self._relay.ready:
             return ""
@@ -1557,6 +1569,7 @@ class Service:
         def fetch():
             try:
                 found.update(self.send_options(printer_id))
+                found["plate"] = self.plate_to_clear(printer_id)
             finally:
                 done.set()
 
@@ -1567,12 +1580,49 @@ class Service:
                 return None
         return found or _no_options()
 
+    def plate_to_clear(self, printer_id: int) -> dict | None:
+        """{"can_clear"} while Bambuddy starts nothing on the printer because its plate is not
+        marked as cleared, else None."""
+        client = self.client
+        if client is None:
+            return None
+        try:
+            waiting = client.printer_status(printer_id).get("awaiting_plate_clear") is True
+        except BambuddyError:
+            return None
+        printer = next((p for p in self._printers if p["id"] == printer_id), {})
+        if not waiting or not plate_check_of(printer, self._plate_clear_required(client)):
+            return None
+        return {"can_clear": control.can(self.identity(client), "printers:clear_plate")}
+
+    def clear_plate_for_send(self, printer_id: int, reply) -> None:
+        """The plate button of the send dialog. ``reply(ok, message)`` comes from the send
+        thread, which is free while the dialog is open."""
+        def clear():
+            client = self.client
+            try:
+                if client is None:
+                    raise control.ActionError(self._no_client("Set the Bambuddy URL first."))
+                message = control.clear_plate(client, self.identity(client, fresh=True), printer_id)
+            except control.ActionError as e:
+                reply(False, str(e))
+            except BambuddyError as e:
+                reply(False, e.message)
+            else:
+                reply(True, message)
+                self.agent.next_push = 0.0
+
+        if not self.run_job(clear):
+            reply(False, NO_THREADS)
+
     def agent_job(self, kind: str, params, update, cancelled, choose) -> int:
         """start_local_print / start_send_gcode_to_sdcard on OrcaSlicer's job thread.
 
         ``kind`` is "print" (Print button) or "send" (Send button). ``choose(default, options)``
-        asks the user when the settings say so, or when billing needs a cost centre and none is
-        preset. ``options`` are send_options() plus "preset", the choice made without asking. It
+        asks the user when the settings say so, when billing needs a cost centre and none is
+        preset, or when the job would wait for a plate the user can mark as cleared. ``options``
+        are send_options() plus "preset", the choice made without asking, "busy", "plate"
+        (plate_to_clear) and "clear_plate", a function for its button. It
         returns a dict like "preset" ("action", "folder_id", "cost_center_id", "auto_off_after"),
         an action string, or None on cancel. The
         upload itself runs on a plugin thread; this thread relays its progress.
@@ -1586,6 +1636,10 @@ class Service:
         default = self.cfg["default_action"]
         if kind == "send" and default == "print":
             default = "queue"  # the Send button never starts a print on its own
+        status = self.agent.last_status.get(dev)
+        busy = bd.is_busy(status)
+        if busy and default == "print" and self.cfg["ask_action"]:
+            default = "queue"  # a job that starts by itself later has to be chosen
         options = self._agent_send_options(pid, cancelled)
         if options is None:
             return bd.ERR_CANCELED
@@ -1599,6 +1653,11 @@ class Service:
         }
         # With billing on, Bambuddy refuses a print without a cost centre: ask when none is set.
         must_ask = billing.get("enabled") and default != "store" and preset["cost_center_id"] is None
+        plate = options.get("plate")
+        must_ask = must_ask or bool(plate and plate["can_clear"] and default != "store")
+        options["clear_plate"] = lambda reply: self.clear_plate_for_send(pid, reply)
+        if busy:
+            options["busy"] = {"progress": status.get("progress"), "remaining_min": status.get("remaining_time")}
         choice = choose(default, {**options, "preset": preset}) if self.cfg["ask_action"] or must_ask else preset
         if isinstance(choice, str):
             choice = {**preset, "action": choice}
@@ -1650,6 +1709,13 @@ class Service:
         return bd.OK
 
 
+def plate_check_of(printer: dict, general: bool) -> bool:
+    """Whether Bambuddy waits for a cleared plate: the printer's own setting (Bambuddy 1.4),
+    None or missing for the general one."""
+    own = printer.get("require_plate_clear")
+    return own if isinstance(own, bool) else general
+
+
 def _no_options() -> dict:
     return {"folders": [], "billing": {"enabled": False, "cost_centers": []}, "plug": None}
 
@@ -1692,6 +1758,8 @@ class AgentState:
     dual: dict = field(default_factory=dict)  # dev_id -> printer has two hotends
     failing_since: float | None = None  # status requests of the connected printer failing since
     failure_reported: bool = False
+    device_tab_seen: float = float("-inf")  # last time OrcaSlicer's Device tab asked for the camera
+    real_state_sent: bool = False  # the last status had the printer's real state
 
     def emit(self, key: str, *args) -> None:
         fn = self.callbacks.get(key)

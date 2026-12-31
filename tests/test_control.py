@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 import unittest
 import urllib.parse
 from types import SimpleNamespace
@@ -199,6 +200,35 @@ class ServiceActionsTest(unittest.TestCase):
         self.service.printer_action({"action": "power_off", "printer_id": 1, "plug_id": 5, "confirmed": True, "request_id": "b"})
         self.assertTrue(self.host.last("action_result")["ok"])
         self.assertEqual(self.fake.writes[-1][2], {"action": "off"})
+
+    def test_send_dialog_offers_to_clear_the_plate(self):
+        self.assertEqual(self.service.plate_to_clear(1), {"can_clear": True})
+        replies, done = [], threading.Event()
+        self.service.ensure_started()
+        self.service.clear_plate_for_send(1, lambda *a: (replies.append(a), done.set()))
+        self.assertTrue(done.wait(20))
+        self.assertTrue(replies[0][0])
+        self.assertEqual(len(self.fake.writes), 1)
+        self.fake.status["awaiting_plate_clear"] = False
+        self.assertIsNone(self.service.plate_to_clear(1))
+        done.clear()
+        self.service.clear_plate_for_send(1, lambda *a: (replies.append(a), done.set()))  # cleared elsewhere meanwhile
+        self.assertTrue(done.wait(20))
+        self.assertEqual((replies[1][0], len(self.fake.writes)), (False, 1))
+
+    def test_send_dialog_without_plate_check_or_permission(self):
+        self.fake.server.route("GET", "/api/v1/auth/me", body={"id": 7, "permissions": ["printers:read", "queue:read"]})
+        self.service.configure({"base_url": self.fake.server.url, "api_key": "k"})
+        self.assertEqual(self.service.plate_to_clear(1), {"can_clear": False})
+        self.fake.server.route("GET", "/api/v1/settings/ui-preferences", body={"require_plate_clear": False})
+        self.service.configure({"base_url": self.fake.server.url, "api_key": "k"})
+        self.assertIsNone(self.service.plate_to_clear(1))
+        self.service._printers = [{"id": 1, "require_plate_clear": True}]  # the printer's own setting wins
+        self.assertEqual(self.service.plate_to_clear(1), {"can_clear": False})
+
+    def test_plate_check_of(self):
+        self.assertEqual([svc.plate_check_of({"require_plate_clear": own}, general) for own in (None, True, False) for general in (True, False)],
+                         [True, False, True, True, False, False])
 
     def test_no_power_off_while_printing_and_no_foreign_plug(self):
         self.fake.status["state"] = "RUNNING"

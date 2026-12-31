@@ -241,10 +241,43 @@ class AgentTest(ServiceTestBase):
             self.service.agent_push_status()
         self.assertEqual([p["gcode_state"] for p in self.pushes()][2:], ["OFFLINE", "OFFLINE"])
         self.assertEqual([lvl for lvl, _ in self.host.notes], ["warning"])  # once
-        self.server.route("GET", "/api/v1/printers/1/status", body={"id": 1, "connected": True, "state": "RUNNING"})
+        self.server.route("GET", "/api/v1/printers/1/status", body={"id": 1, "connected": True, "state": "FINISH"})
         self.service.agent_push_status()
-        self.assertEqual(self.pushes()[-1]["gcode_state"], "RUNNING")
+        self.assertEqual(self.pushes()[-1]["gcode_state"], "FINISH")
         self.assertEqual(self.host.notes[-1][0], "info")
+
+    def test_busy_printer_takes_jobs_while_the_device_tab_is_hidden(self):
+        self.service.agent_announce()
+        self.service.agent.connected = "bambuddy-00M01"
+        agent = self.service.agent
+        for state in bd.BUSY_STATES:
+            self.server.route("GET", "/api/v1/printers/1/status", body={"id": 1, "connected": True, "state": state, "progress": 40})
+            # real_state_sent is set along, so that the device thread does not push as well.
+            agent.device_tab_seen, agent.real_state_sent = float("-inf"), False
+            self.service.agent_push_status()
+            self.assertEqual(self.pushes()[-1]["gcode_state"], "IDLE")
+            agent.device_tab_seen, agent.real_state_sent = svc.time.monotonic(), True
+            self.service.agent_push_status()
+            self.assertEqual((self.pushes()[-1]["gcode_state"], self.pushes()[-1]["mc_percent"]), (state, 40))
+
+    def test_the_state_follows_the_device_tab_at_once(self):
+        self.service.agent_announce()
+        self.server.route("GET", "/api/v1/printers/1/status", body={"id": 1, "connected": True, "state": "RUNNING"})
+
+        def wait_for(state):
+            for _ in range(60):
+                if self.pushes() and self.pushes()[-1]["gcode_state"] == state:
+                    return
+                __import__("time").sleep(0.05)
+            self.fail(f"no {state} status")
+
+        with mock.patch.object(svc, "DEVICE_PUSH_INTERVAL_S", 3600), mock.patch.object(svc, "DEVICE_TAB_TIMEOUT_S", 0.8):
+            self.service.agent.connected = "bambuddy-00M01"
+            self.service.agent.next_push = 0.0
+            wait_for("IDLE")
+            self.service.camera_url()
+            wait_for("RUNNING")
+            wait_for("IDLE")  # the tab was closed
 
     def test_device_tab_reports_library_ids_of_configured_slots(self):
         status = {"id": 1, "connected": True, "state": "IDLE",
@@ -364,6 +397,34 @@ class AgentTest(ServiceTestBase):
         self.assertEqual(code, bd.OK)
         self.assertEqual(seen, ["queue"])
         self.assertTrue(self.queued()[0]["manual_start"])
+
+    def test_busy_printer_preselects_the_queue(self):
+        seen = []
+
+        def choose(default, options=None):
+            seen.append((default, options["preset"]["action"], options.get("busy")))
+            return default
+
+        self.service.agent.last_status["bambuddy-00M01"] = {"connected": True, "state": "RUNNING", "progress": 63, "remaining_time": 47}
+        self.assertEqual(self.run_job(choose=choose)[0], bd.OK)
+        self.assertTrue(self.queued()[0]["manual_start"])
+        self.service.agent.last_status["bambuddy-00M01"] = {"connected": True, "state": "FINISH"}
+        self.run_job(choose=choose)
+        self.assertEqual(seen, [("queue", "queue", {"progress": 63, "remaining_min": 47}), ("print", "print", None)])
+
+    def test_a_plate_to_clear_shows_the_dialog_although_ask_is_off(self):
+        for action, can_clear, asked in (("print", True, 1), ("print", False, 0), ("store", True, 0)):
+            self.service.configure({"base_url": self.server.url, "ask_action": False, "default_action": action})
+            seen = []
+            with mock.patch.object(self.service, "plate_to_clear", return_value={"can_clear": can_clear}):
+                code, _ = self.run_job(choose=lambda default, options=None: seen.append(options["plate"]) or default)
+            self.assertEqual((code, len(seen)), (bd.OK, asked))
+
+    def test_busy_printer_keeps_a_saved_choice(self):
+        self.service.configure({"base_url": self.server.url, "ask_action": False, "default_action": "print"})
+        self.service.agent.last_status["bambuddy-00M01"] = {"connected": True, "state": "RUNNING"}
+        self.assertEqual(self.run_job(choose=lambda default, options=None: self.fail("asked"))[0], bd.OK)
+        self.assertFalse(self.queued()[0]["manual_start"])
 
     def test_user_cancels_the_choice(self):
         code, _ = self.run_job(choose=lambda default, options=None: None)

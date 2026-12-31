@@ -2,8 +2,9 @@
 
 OrcaSlicer plugin that sends sliced plates to a Bambuddy server: a printer agent (OrcaSlicer's own
 Print/Send buttons and Device tab) plus a "Bambuddy" tab. Pure Python, standard library only.
-User docs are in `README.md`; research, OrcaSlicer internals and the verification log are in
-`NOTES.md`. Read `NOTES.md` before changing how the plugin talks to OrcaSlicer.
+User docs are `README.md` and the guides in `docs/`, developer docs `CONTRIBUTING.md` and
+`docs/releasing.md`; research, OrcaSlicer internals and the verification log are in `NOTES.md`.
+Read `NOTES.md` before changing how the plugin talks to OrcaSlicer.
 
 ## Rules
 
@@ -47,6 +48,7 @@ User docs are in `README.md`; research, OrcaSlicer internals and the verificatio
 - Tests: `python3 -m unittest discover -s tests`. The live tests skip unless `BAMBUDDY_TEST_URL`
   (and `BAMBUDDY_TEST_KEY`) are set; point them at a local Docker Bambuddy
   (`ghcr.io/maziggy/bambuddy:1.2.5.7`), not at a production instance.
+- Pictures of the docs: `python3 tools/docs_screenshots.py` (Chrome, Edge or Chromium).
 - Wheel: `python3 tools/build_wheel.py` writes `dist/orca_bambuddy_any.whl`. The file name
   carries no version on purpose: OrcaSlicer keys settings, storage and permissions by it.
 - Releases: `.github/workflows/release.yml` runs from its Run workflow button (patch, minor or
@@ -67,5 +69,7 @@ data dir is in `NOTES.md` and the verification logs there. Record new checks in 
 
 - Comments explain why, briefly, and name the OrcaSlicer source they rely on
   (`File.cpp` / function), as the existing code does.
-- Docs are plain and factual; update `README.md` (user-facing) and `NOTES.md` (findings) together
-  with behaviour changes.
+- Docs are plain and factual; update the guides in `docs/` (user-facing), `README.md` when a feature
+  or supported version changes, and `NOTES.md` (findings) together with behaviour changes.
+- The pictures in `docs/images/` are rendered from `ui.py` with made-up data: run
+  `python3 tools/docs_screenshots.py` after changing a page. Never commit a real screenshot.
