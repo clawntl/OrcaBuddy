@@ -230,6 +230,7 @@ _PAGE_BODY = r"""</head><body>
     <button class="tab active" data-view="printers">Printers</button>
     <button class="tab" data-view="queue">Queue<span id="queue-badge" class="badge"></span></button>
     <button class="tab" data-view="send">Send</button>
+    <button class="tab" data-view="filaments">Filaments</button>
     <button class="tab" data-view="setup">Setup</button>
   </nav>
 </header>
@@ -287,6 +288,44 @@ _PAGE_BODY = r"""</head><body>
   </div>
 </section>
 
+<section id="view-filaments" class="view">
+  <h3>Your filaments</h3>
+  <div class="card">
+    <div id="fil-rows" class="muted small">Reading OrcaSlicer's filaments...</div>
+    <div class="row" style="margin-top:10px"><button id="btn-export-fil" class="primary">Send to Bambuddy</button>
+      <button id="btn-show-fil" style="display:none">Show the file in its folder</button><button id="btn-fil-refresh">Refresh</button></div>
+    <div id="fil-result" style="margin-top:8px"></div>
+    <div id="fil-sent" style="margin-top:6px"></div>
+    <div class="muted small" style="margin-top:8px">Sends all your own filaments, and the library filaments ticked in OrcaSlicer's
+      filament list for the selected printer (Elegoo, FilAr, COEX, addnorth and others). In Bambuddy, give a spool this
+      preset or set the slot to it with <i>Configure AMS Slot</i>; OrcaSlicer's <i>Sync filaments</i> then selects the same
+      filament, with the settings for the nozzle size you have selected.</div>
+  </div>
+
+  <h3>Add a filament</h3>
+  <div class="card">
+    <div class="form">
+      <label for="add-file">From a file</label>
+      <div><input type="file" id="add-file" accept=".3mf,.json">
+        <div class="muted small">A project from MakerWorld (.3mf) or an exported filament preset (.json), for any printer.</div></div>
+      <label for="add-preset">Or from OrcaSlicer</label><select id="add-preset"></select>
+      <label for="add-which" class="add-which" style="display:none">Filament</label>
+      <select id="add-which" class="add-which" style="display:none"></select>
+      <label for="add-name">Name</label><input type="text" id="add-name" maxlength="80" placeholder="SUNLU Rapid PETG">
+      <label for="add-pa">Pressure advance</label>
+      <label><input type="checkbox" id="add-pa"> Use the value in the profile instead of Bambuddy's K profile</label>
+    </div>
+    <details class="small" style="margin-top:8px"><summary class="muted">The file button does nothing?</summary>
+      <div class="row" style="margin-top:6px"><input type="text" id="add-path" class="grow" placeholder="Path of the .3mf or .json file">
+        <button id="btn-add-path">Load</button></div></details>
+    <div id="add-info" class="muted small" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:10px"><button id="btn-add" class="primary" disabled>Add filament</button></div>
+    <div id="add-result" style="margin-top:8px"></div>
+    <div class="muted small" style="margin-top:8px">Adds it to OrcaSlicer for every nozzle size of your Bambuddy printers, and to
+      the filaments for Bambuddy above. Nothing you have is changed.</div>
+  </div>
+</section>
+
 <section id="view-setup" class="view">
   <h3>Connection</h3>
   <div class="card">
@@ -332,16 +371,6 @@ _PAGE_SETUP = r"""
       OrcaSlicer.</div>
   </div>
 
-  <h3>Filaments for Bambuddy</h3>
-  <div class="card">
-    <div class="muted small">Bambuddy's built-in presets are Bambu's filaments only. This writes the filaments ticked in
-      OrcaSlicer's filament list for the selected printer (Elegoo, FilAr, COEX, addnorth and others) to a file you import in
-      Bambuddy under <i>Profiles &gt; Local &gt; Import</i>. Slots set to these presets (with <i>Configure AMS Slot</i> or by
-      assigning a spool) then sync back into OrcaSlicer as the same filament.</div>
-    <div class="row" style="margin-top:8px"><button id="btn-export-fil">Export ticked filaments</button>
-      <button id="btn-show-fil" style="display:none">Show in folder</button></div>
-    <div id="fil-result" style="margin-top:6px"></div>
-  </div>
 </section>
 <div id="toast"></div>
 <script>
@@ -373,6 +402,7 @@ function show(v) {
   document.querySelectorAll("section.view").forEach(s => s.classList.toggle("active", s.id === "view-" + v));
   if (v === "queue") { qmode === "history" ? post({type: "history", offset: 0}) : post({type: "queue"}); }
   if (v === "send") { post({type: "list_exports"}); requestOptions(); }
+  if (v === "filaments") post({type: "filaments"});
   if (v === "setup") { requestOptions(); if (!presetsLoaded) post({type: "presets"}); }
 }
 document.querySelectorAll("nav .tab").forEach(b => b.onclick = () => show(b.dataset.view));
@@ -571,7 +601,8 @@ $("btn-presets-create").onclick = () => { $("presets-result").textContent = "Wri
 $("btn-presets-remove").onclick = ev => { if (confirmed(ev.target)) post({type: "presets", action: "remove"}); };
 $("btn-presets-remove").dataset.confirm = "Confirm: remove";
 $("btn-presets-check").onclick = () => post({type: "presets"});
-$("btn-export-fil").onclick = () => { $("fil-result").textContent = "Exporting..."; post({type: "export_filaments"}); };
+$("btn-export-fil").onclick = () => { $("fil-result").textContent = "Exporting..."; $("fil-sent").textContent = ""; post({type: "export_filaments"}); };
+$("btn-fil-refresh").onclick = () => post({type: "filaments"});
 $("btn-show-fil").onclick = () => post({type: "show_filament_export"});
 $("btn-test").onclick = () => { $("test").style.display = ""; $("test").textContent = "Testing..."; post({type: "test"}); };
 $("btn-open").onclick = () => serverUrl && post({type: "open_bambuddy"});
@@ -582,6 +613,104 @@ function setServer(s) {
   // The plugin's CA settings do not reach OrcaSlicer's WebView2/WebKit views.
   $("presets-tls").style.display = /^https:/i.test(serverUrl) && (s.ca_file || s.verify_tls === false) ? "" : "none";
 }
+// ---- the user's own filaments ----
+let filRows = [], filSources = [], filRemote = null, addSource = null, added = false;  // addSource: {preset} or {index}
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+function renderFilaments() {
+  const STATES = {ready: ["Syncs", "ok"], restart: ["Restart OrcaSlicer", "warn"], copy: ["Cannot sync", "bad"]};
+  $("fil-rows").className = filRows.length ? "" : "muted small";
+  $("fil-rows").innerHTML = filRows.length ?
+    `<table class="plain"><tr><th>Filament</th><th>Nozzles</th><th>OrcaSlicer</th><th>Bambuddy</th></tr>${filRows.map((r, i) => {
+      const [t, c] = STATES[r.state] || [r.state, ""];
+      const there = filRemote && filRemote.includes(r.name.toLowerCase());
+      return `<tr><td>${esc(r.name)}${r.state === "copy" && r.parent ? `<div class="muted">copy of ${esc(r.parent)}</div>` : ""}</td>` +
+        `<td>${r.nozzles.map(esc).join(", ")}</td><td><span class="pill ${c}">${esc(t)}</span>` +
+        (r.state === "copy" ? ` <button class="sm" data-fix="${i}" title="Makes a separate filament from it that Sync filaments can select">Make it sync</button>` : "") +
+        `</td><td>${r.state === "copy" || !filRemote ? "" : there ? '<span class="pill ok">Added</span>' : '<span class="pill warn">Not added</span>'}</td></tr>`;
+    }).join("")}</table>` : "You have no filaments of your own in OrcaSlicer yet. Add one below.";
+  document.querySelectorAll("[data-fix]").forEach(b => b.onclick = () => {
+    const r = filRows[Number(b.dataset.fix)];
+    $("add-file").value = ""; $("add-preset").value = r.preset; pickPreset(r.preset, r.suggest); submitAdd();
+  });
+}
+function setAddSource(source, name, info) {
+  addSource = source; $("btn-add").disabled = !source; $("add-info").textContent = info || ""; $("add-result").textContent = "";
+  if (source) $("add-name").value = name || "";
+}
+function pickPreset(preset, name) {
+  document.querySelectorAll(".add-which").forEach(e => e.style.display = "none");
+  setAddSource(preset ? {preset} : null, name ?? (filSources.find(s => s.preset === preset) || {}).suggest, "");
+}
+$("add-preset").onchange = () => { $("add-file").value = ""; pickPreset($("add-preset").value); };
+function submitAdd() {
+  if (!addSource) return;
+  $("btn-add").disabled = true; $("add-result").textContent = "Adding...";
+  post(Object.assign({type: "add_filament", name: $("add-name").value, keep_pa: $("add-pa").checked}, addSource));
+}
+$("btn-add").onclick = submitAdd;
+$("btn-add-path").onclick = () => { const path = $("add-path").value.trim(); if (path) { $("add-info").textContent = "Reading..."; post({type: "read_filament_file", path}); } };
+// Only the settings leave the page: a project can hold many megabytes of models and pictures.
+async function settingsOf(f) {
+  if (!/\.3mf$/i.test(f.name)) {
+    if (f.size > 20e6) throw new Error("This file is too large for a filament preset.");
+    return {method: 0, bytes: new Uint8Array(await f.arrayBuffer())};
+  }
+  const view = async (from, to) => new DataView(await f.slice(from, to).arrayBuffer());
+  const from = Math.max(0, f.size - 65557), tail = await view(from, f.size);
+  let end = tail.byteLength - 22;
+  while (end >= 0 && tail.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error("This is not a valid .3mf file.");
+  let size = tail.getUint32(end + 12, true), offset = tail.getUint32(end + 16, true);
+  if (size === 0xffffffff || offset === 0xffffffff) {  // zip64
+    const loc = end - 20;
+    if (loc < 0 || tail.getUint32(loc, true) !== 0x07064b50) throw new Error("This .3mf cannot be read here.");
+    const at = Number(tail.getBigUint64(loc + 8, true)), rec = await view(at, at + 56);
+    size = Number(rec.getBigUint64(40, true)); offset = Number(rec.getBigUint64(48, true));
+  }
+  const dir = await view(offset, offset + size), text = new TextDecoder();
+  for (let p = 0; p + 46 <= dir.byteLength && dir.getUint32(p, true) === 0x02014b50;) {
+    const n = dir.getUint16(p + 28, true), extra = dir.getUint16(p + 30, true), note = dir.getUint16(p + 32, true);
+    const name = text.decode(new Uint8Array(dir.buffer, p + 46, n));
+    if (name.replace(/^\//, "") === "Metadata/project_settings.config") {
+      let packed = dir.getUint32(p + 20, true), start = dir.getUint32(p + 42, true);
+      const full = dir.getUint32(p + 24, true);
+      for (let x = p + 46 + n; x + 4 <= p + 46 + n + extra; x += 4 + dir.getUint16(x + 2, true)) {
+        if (dir.getUint16(x, true) !== 1) continue;  // zip64: only the fields that did not fit, in this order
+        let v = x + 4;
+        if (full === 0xffffffff) v += 8;
+        if (packed === 0xffffffff) { packed = Number(dir.getBigUint64(v, true)); v += 8; }
+        if (start === 0xffffffff) start = Number(dir.getBigUint64(v, true));
+      }
+      if (packed > 20e6) throw new Error("The settings in this file are too large.");
+      const head = await view(start, start + 30);
+      const data = start + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+      return {method: dir.getUint16(p + 10, true), bytes: new Uint8Array(await f.slice(data, data + packed).arrayBuffer())};
+    }
+    p += 46 + n + extra + note;
+  }
+  throw new Error("This .3mf holds no slicer settings (only the model).");
+}
+function base64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+  return btoa(s);
+}
+$("add-file").onchange = async () => {
+  const f = $("add-file").files[0];
+  $("add-preset").value = ""; setAddSource(null, "", f ? "Reading..." : "");
+  if (!f) return;
+  try {
+    const {method, bytes} = await settingsOf(f);
+    post({type: "read_filament_file", file: f.name, method, raw: base64(bytes)});
+  } catch (e) { $("add-info").innerHTML = `<span class="error">${esc(e.message || e)}</span>`; }
+};
+let fileFilaments = [];
+function pickFileFilament(i) {
+  const f = fileFilaments[i];
+  if (f) setAddSource({index: i}, f.name, [f.parent && f.parent !== f.name ? "Based on " + f.parent : "", f.printer ? "made for " + f.printer : ""].filter(Boolean).join(", "));
+}
+$("add-which").onchange = () => pickFileFilament(Number($("add-which").value));
+
 function renderPresets(m) {
   presetsLoaded = true;
   const NAMES = {ready: ["Ready", "ok"], restart: ["Restart OrcaSlicer", "warn"], missing: ["Missing", ""],
@@ -662,15 +791,50 @@ orca.onMessage(m => {
   } else if (m.type === "check") {
     $("check").className = "small " + (m.level === "block" ? "error" : m.level || ""); $("check").textContent = m.message || "";
     $("btn-send").disabled = m.level === "block";
+  } else if (m.type === "filaments") {
+    filRows = m.rows; filSources = m.sources;
+    if (m.error) { $("fil-rows").innerHTML = `<div class="strip warn small">${esc(m.error)}</div>`; return; }
+    renderFilaments();
+    const keep = $("add-preset").value, GROUPS = {project: "In the open project", own: "Your presets", system: "OrcaSlicer's filaments"};
+    $("add-preset").innerHTML = '<option value="">Choose a filament...</option>' + Object.keys(GROUPS).map(g => {
+      const list = m.sources.filter(s => s.group === g);
+      return list.length ? `<optgroup label="${esc(GROUPS[g])}">${list.map(s => `<option value="${esc(s.preset)}">${esc(s.preset)}</option>`).join("")}</optgroup>` : "";
+    }).join("");
+    $("add-preset").value = keep;
+  } else if (m.type === "filaments_remote") { filRemote = m.names; renderFilaments(); }
+  else if (m.type === "filament_file") {
+    fileFilaments = m.filaments;
+    if (m.error) { setAddSource(null); $("add-info").innerHTML = `<span class="error">${esc(m.error)}</span>`; return; }
+    $("add-which").innerHTML = fileFilaments.map((f, i) => `<option value="${i}">${esc(f.name)}</option>`).join("");
+    document.querySelectorAll(".add-which").forEach(e => e.style.display = fileFilaments.length > 1 ? "" : "none");
+    pickFileFilament(0);
+  } else if (m.type === "filament_added") {
+    $("btn-add").disabled = !addSource; added = m.ok;
+    $("add-result").innerHTML = m.ok ?
+      `<div class="ok"><b>${esc(m.name)}</b> added for ${m.nozzles.map(esc).join(", ")} mm nozzles. Restart OrcaSlicer to use it.</div>` +
+        m.notes.map(t => `<div class="muted small">${esc(t)}</div>`).join("") :
+      `<span class="error">${esc(m.error)}</span>`;
+  } else if (m.type === "filaments_sent") {
+    const parts = [];
+    if (m.imported) parts.push(`${plural(m.imported, "filament")} added to Bambuddy`);
+    if (m.skipped) parts.push(`${m.skipped} there already`);
+    const sent = m.ok ? `<div class="ok">${parts.join(", ")}.</div>` : m.manual ?
+      `<div class="strip plain"><div>${m.error ? esc(m.error) + " " : ""}<b>One step left:</b> Bambuddy lets no API key add presets, so import the file yourself.
+        In Bambuddy open <i>Profiles &gt; Local &gt; Import</i> and choose <b>bambuddy-filaments.zip</b>
+        (<i>Show the file in its folder</i>).</div></div>` :
+      `<div class="error">Bambuddy could not import everything: ${esc(m.error)}</div>`;
+    $("fil-sent").innerHTML = sent;
+    if (added) { $("add-result").innerHTML += sent; added = false; }  // it was started from the lower card
   } else if (m.type === "filaments_exported") {
     $("btn-show-fil").style.display = m.ok ? "" : "none";
     if (!m.ok) { $("fil-result").innerHTML = `<span class="error">${esc(m.error)}</span>`; return; }
     const n = m.exported.length, notes = [];
     if (m.built_in) notes.push(`${m.built_in} ticked filament${m.built_in === 1 ? " is" : "s are"} built into Bambuddy already.`);
     if (m.unknown.length) notes.push(`Not exported, unknown to this plugin version: ${m.unknown.map(esc).join(", ")}.`);
-    $("fil-result").innerHTML = (n ? `<div class="ok">${n} filament${n === 1 ? "" : "s"} written to ${esc(m.path)}</div>` +
+    if (m.copies.length) notes.push(`Left out, they cannot sync yet: ${m.copies.map(esc).join(", ")}. Press <i>Make it sync</i> first.`);
+    $("fil-result").innerHTML = (n ? `<div class="ok">${plural(n, "filament")} written to ${esc(m.path)}</div>` +
       `<div class="muted small">${m.exported.map(esc).join(", ")}</div>` :
-      `<div class="warn">No filaments to export. Tick library filaments in OrcaSlicer's filament list for this printer first.</div>`) +
+      `<div class="warn">No filaments to send. Add one below, or tick library filaments in OrcaSlicer's filament list for this printer.</div>`) +
       notes.map(t => `<div class="muted small">${t}</div>`).join("");
   } else if (m.type === "progress") { $("progress").value = m.pct; $("progress-text").textContent = m.text; }
   else if (m.type === "send_result") {

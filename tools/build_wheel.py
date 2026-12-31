@@ -26,7 +26,7 @@ METADATA = f"""Metadata-Version: 2.1
 Name: orca-bambuddy
 Version: {VERSION}
 Summary: Send sliced plates from OrcaSlicer to a Bambuddy server (print now, queue or store) and watch your printers.
-Author: Jan Gnip
+Author: clawntl
 License: MIT
 Requires-Python: >=3.10
 """

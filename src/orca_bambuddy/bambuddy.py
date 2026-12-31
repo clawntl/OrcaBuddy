@@ -432,6 +432,24 @@ class BambuddyClient:
         """The preset each slot was configured with in Bambuddy, keyed "ams_id * 4 + tray_id"."""
         return self._json("GET", f"/printers/{int(printer_id)}/slot-presets", timeout=timeout)
 
+    def local_filament_names(self) -> list[str]:
+        """The filament presets imported under Profiles > Local (settings:read, which an API key
+        has with Read Status)."""
+        rows = (self._json("GET", "/local-presets/") or {}).get("filament") or []
+        return [str(row["name"]) for row in rows if isinstance(row, dict) and row.get("name")]
+
+    def import_local_presets(self, filename: str, content: bytes) -> dict:
+        """Import a .zip of presets: {"imported", "skipped", "errors"}. Bambuddy skips names it
+        has. Needs settings:update, which it gives to no API key, so this works only where its
+        authentication is off (auth.py, _APIKEY_DENIED_PERMISSIONS)."""
+        boundary = "----orca-bambuddy-" + uuid.uuid4().hex
+        body = (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+            "Content-Type: application/zip\r\n\r\n"
+        ).encode("utf-8") + content + f"\r\n--{boundary}--\r\n".encode("ascii")
+        return self._json("POST", "/local-presets/import", data=body,
+                          headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+
     def _stream_token(self) -> str:
         """The token the camera routes take instead of the API key."""
         token = self._camera_token

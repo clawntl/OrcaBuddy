@@ -13,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-from .filament_export import library_filament_id
+from .filament_export import filament_name, library_filament_id
 from .filament_ids import BAMBU_TO_ORCA
 from .matching import normalize_model
 
@@ -177,7 +177,7 @@ def orca_filament_id(tray_info_idx) -> str:
     return _FILAMENT_IDS.get(raw, raw)
 
 
-def slot_filament_ids(slot_presets) -> dict[tuple[int, int], tuple[str, str]]:
+def slot_filament_ids(slot_presets, own_ids: dict | None = None) -> dict[tuple[int, int], tuple[str, str]]:
     """(ams_id, tray_id) -> (id Bambuddy put in the slot, library id to report instead).
 
     From Bambuddy's GET /printers/{id}/slot-presets. Two kinds of preset do not reach the slot
@@ -187,6 +187,8 @@ def slot_filament_ids(slot_presets) -> dict[tuple[int, int], tuple[str, str]]:
     also replaces the slot's id with that filament's (printers.py, realigned_to_kprofile). Where
     such a preset is named after a filament of OrcaSlicer's library, OrcaSlicer is told the
     library id, so "Sync filaments" selects that preset. The printer keeps its id (and K profile).
+    ``own_ids`` (custom_filaments.slot_ids) does the same for the user's own filaments; they come
+    first, as the name in Bambuddy is then the user's.
     Only rows that recorded the id they sent qualify (Bambuddy 1.2.x, #3216).
     """
     found = {}
@@ -196,7 +198,8 @@ def slot_filament_ids(slot_presets) -> dict[tuple[int, int], tuple[str, str]]:
         preset_id, sent = str(row.get("preset_id") or ""), str(row.get("tray_info_idx") or "")
         if not sent or not preset_id.startswith(("local_", "orca_")):
             continue
-        library_id = library_filament_id(str(row.get("preset_name") or ""))
+        name = str(row.get("preset_name") or "")
+        library_id = (own_ids or {}).get(filament_name(name).casefold()) or library_filament_id(name)
         ams_id, tray_id = _num(row.get("ams_id")), _num(row.get("tray_id"))
         if library_id and ams_id is not None and tray_id is not None:
             found[(int(ams_id), int(tray_id))] = (sent, library_id)
@@ -364,10 +367,11 @@ def dual_fields(status: dict, slot_ids: dict | None = None) -> dict:
     }
 
 
-def push_status(status: dict, sequence: int, dual: bool = False, slot_presets: dict | None = None) -> str:
+def push_status(status: dict, sequence: int, dual: bool = False, slot_presets: dict | None = None,
+                own_ids: dict | None = None) -> str:
     """A full push_status message from Bambuddy's GET /printers/{id}/status (and its
     GET /printers/{id}/slot-presets, see slot_filament_ids)."""
-    slot_ids = slot_filament_ids(slot_presets)
+    slot_ids = slot_filament_ids(slot_presets, own_ids)
     temps = status.get("temperatures") or {}
     state = status.get("state") if status.get("connected") else None
     p: dict = {
