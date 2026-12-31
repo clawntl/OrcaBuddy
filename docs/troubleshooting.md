@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with **Test connection** in the Bambuddy tab: it checks the server, the API key and each permission,
+Start with **Test connection** in the OrcaBuddy tab: it checks the server, the API key and each permission,
 and names what is wrong. The [log](settings.md#where-everything-is-stored) has more detail.
 
 - [Installing and permissions](#installing-and-permissions)
@@ -52,7 +52,7 @@ and names what is wrong. The [log](settings.md#where-everything-is-stored) has m
 | A question for an access code | Type anything. The plugin does not use it |
 | *Connecting...* or *Failed to connect to the printer* | The plugin gets no status from Bambuddy. A notification gives the reason |
 | *This printer preset has a print host set* | Clear the print host address in the printer preset, then select the printer in the Device tab again |
-| *OrcaSlicer selected this printer preset before the Bambuddy printer agent was ready* | Happens in 2.5.0-alpha. Select another printer preset, then this one again |
+| *OrcaSlicer selected this printer preset before the OrcaBuddy printer agent was ready* | Happens in 2.5.0-alpha. Select another printer preset, then this one again |
 | *Bambuddy no longer has this printer* | It was deleted or turned off in Bambuddy. Select another |
 | There is no Device (Web) tab, or it shows an old address | See [Bambuddy in the Device (Web) tab](monitoring.md#bambuddy-in-the-device-web-tab) |
 | *Your connection isn't private* (`NET::ERR_CERT_AUTHORITY_INVALID`) | Import your CA certificate into [the operating system's store](remote-access.md#https-with-your-own-certificate) |

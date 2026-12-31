@@ -9,10 +9,10 @@ from types import SimpleNamespace
 
 from fakes import FIXTURES, FakeHost, FakeServer, bambuddy_routes
 
-from orca_bambuddy import bambu_dialect as bd
-from orca_bambuddy import control, printer_presets
-from orca_bambuddy import service as svc
-from orca_bambuddy.bambuddy import BambuddyClient, Connection
+from orcabuddy import bambu_dialect as bd
+from orcabuddy import control, printer_presets
+from orcabuddy import service as svc
+from orcabuddy.bambuddy import BambuddyClient, Connection
 
 X1C_FILE = os.path.join(FIXTURES, "cube_x1c.gcode.3mf")
 ALL = ["queue:update_all", "queue:update_own", "queue:create", "printers:clear_plate", "smart_plugs:read", "smart_plugs:control"]
@@ -372,13 +372,33 @@ class PrinterPresetsTest(unittest.TestCase):
         with open(os.path.join(self.dir, "machine", "Bambu Lab P1S 0.4 nozzle - Bambuddy.json"), encoding="utf-8") as f:
             data = json.load(f)
         self.assertEqual((data["inherits"], data["printer_agent"], data["from"], data["version"]),
-                         ("Bambu Lab P1S 0.4 nozzle", "bambuddy", "User", "2.5.0.0"))
+                         ("Bambu Lab P1S 0.4 nozzle", "orcabuddy", "User", "2.5.0.0"))
         on_disk = printer_presets.presets_on_disk(self.dir)
         rows = printer_presets.plan(["P1S"], self.presets, on_disk, set(written))
         self.assertEqual({r["state"] for r in rows}, {"restart"})
-        loaded = self.presets + [{"name": "Bambu Lab P1S 0.4 nozzle - Bambuddy", "is_system": False, "printer_agent": "bambuddy"}]
+        loaded = self.presets + [{"name": "Bambu Lab P1S 0.4 nozzle - Bambuddy", "is_system": False, "printer_agent": "orcabuddy"}]
         self.assertEqual(printer_presets.plan(["P1S"], loaded, on_disk, set(written))[1]["state"], "ready")
         self.assertEqual(printer_presets.create(self.dir, rows), [])  # never overwrites
+
+    def test_presets_of_the_plugins_old_name_are_updated(self):
+        written = printer_presets.create(self.dir, printer_presets.plan(["P1S"], self.presets, {}, set()))
+        for n, name in enumerate(written):  # as 0.7.0 wrote them; the first one edited since
+            path = os.path.join(self.dir, "machine", name + ".json")
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            data["printer_agent"] = "bambuddy"
+            if n == 0:
+                data["printable_height"] = "240"
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+        loaded = self.presets + [{"name": n, "is_system": False, "printer_agent": "bambuddy"} for n in written]
+        rows = printer_presets.plan(["P1S"], loaded, printer_presets.presets_on_disk(self.dir), set())  # a new, empty state.json
+        self.assertEqual({r["state"] for r in rows}, {"update"})
+        self.assertEqual(printer_presets.update(self.dir, rows), written)
+        on_disk = printer_presets.presets_on_disk(self.dir)
+        self.assertEqual({d["printer_agent"] for d in on_disk.values()}, {"orcabuddy"})
+        self.assertEqual(on_disk[written[0]]["printable_height"], "240")
+        self.assertEqual({r["state"] for r in printer_presets.plan(["P1S"], loaded, on_disk, set(written))}, {"restart"})
 
     def test_a_users_own_preset_of_that_name_is_left_alone(self):
         loaded = self.presets + [{"name": "Bambu Lab P1S 0.4 nozzle - Bambuddy", "is_system": False, "printer_agent": ""}]
@@ -438,7 +458,7 @@ class DeviceWebTest(unittest.TestCase):
         # A new address: ours again need an update; the loaded old one needs a restart once rewritten.
         other = "http://192.0.2.7:8000/"
         loaded = self.presets + [{"name": "Bambu Lab P1S 0.4 nozzle - Bambuddy", "is_system": False,
-                                  "printer_agent": "bambuddy", "print_host_webui": self.URL}]
+                                  "printer_agent": "orcabuddy", "print_host_webui": self.URL}]
         on_disk = printer_presets.presets_on_disk(self.dir)
         self.assertEqual(printer_presets.plan(["P1S"], loaded, on_disk, owned, self.URL)[1]["state"], "ready")
         rows = printer_presets.plan(["P1S"], loaded, on_disk, owned, other)

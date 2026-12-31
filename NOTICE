@@ -1,8 +1,8 @@
-orca-bambuddy
+OrcaBuddy (orca-bambuddy up to 0.7.0)
 Copyright (c) 2026 Jan
 Licensed under the MIT License (see LICENSE).
 
-Parts of src/orca_bambuddy/control.py, printer_presets.py and service.py (queue, plate and
+Parts of src/orcabuddy/control.py, printer_presets.py and service.py (queue, plate and
 smart plug controls, cost centres, power off after the print, the per-nozzle printer presets)
 are adapted from BamDock 0.5.0 (orca_bamdock: queue_workflow.py, smart_plugs.py, dock.py,
 printer_profiles.py, bambuddy.py) by the BamDock contributors, distributed through OrcaCloud
@@ -26,3 +26,9 @@ under this licence:
   NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
   DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+assets/listing.svg and assets/listing.png show the logos of OrcaSlicer
+(https://github.com/OrcaSlicer/OrcaSlicer) and Bambuddy (https://github.com/maziggy/bambuddy), both
+published under AGPL-3.0, to say what the plugin connects. The logos belong to those projects and are
+not covered by the MIT License of this plugin, which is not affiliated with either. They are not part
+of the built plugin.

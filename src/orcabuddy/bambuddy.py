@@ -222,7 +222,7 @@ class BambuddyClient:
         return self.base_url + path
 
     def _headers(self, auth: bool = True) -> dict:
-        headers = {"Accept": "application/json", "User-Agent": "orca-bambuddy-plugin"}
+        headers = {"Accept": "application/json", "User-Agent": "orcabuddy-plugin"}
         if auth and self.conn.api_key:
             headers["X-API-Key"] = self.conn.api_key
         # Cloudflare Access sits in front of every path, the public ones included.
@@ -442,7 +442,7 @@ class BambuddyClient:
         """Import a .zip of presets: {"imported", "skipped", "errors"}. Bambuddy skips names it
         has. Needs settings:update, which it gives to no API key, so this works only where its
         authentication is off (auth.py, _APIKEY_DENIED_PERMISSIONS)."""
-        boundary = "----orca-bambuddy-" + uuid.uuid4().hex
+        boundary = "----orcabuddy-" + uuid.uuid4().hex
         body = (
             f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
             "Content-Type: application/zip\r\n\r\n"
@@ -516,7 +516,7 @@ class BambuddyClient:
         ``cancelled()`` is polled between chunks.
         """
         filename = filename or os.path.basename(path)
-        boundary = "----orca-bambuddy-" + uuid.uuid4().hex
+        boundary = "----orcabuddy-" + uuid.uuid4().hex
         quoted = filename.replace("\\", "\\\\").replace('"', '\\"')
         head = (
             f"--{boundary}\r\n"

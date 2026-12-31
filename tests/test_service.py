@@ -9,8 +9,8 @@ from unittest import mock
 
 from fakes import FIXTURES, H2D_PRINTER, H2D_STATUS, FakeHost, FakeServer, bambuddy_routes, make_sliced_3mf
 
-from orca_bambuddy import bambu_dialect as bd
-from orca_bambuddy import service as svc
+from orcabuddy import bambu_dialect as bd
+from orcabuddy import service as svc
 
 X1C_FILE = os.path.join(FIXTURES, "cube_x1c.gcode.3mf")
 A1M_FILE = os.path.join(FIXTURES, "cube_a1m.gcode.3mf")
@@ -342,7 +342,7 @@ class AgentTest(ServiceTestBase):
     def test_camera_failures_notify_once_per_streak(self):
         self.service._camera_failed("Camera not reachable")
         self.service._camera_failed("Camera not reachable")
-        self.assertEqual(self.host.notes, [("warning", "Bambuddy camera: Camera not reachable")])
+        self.assertEqual(self.host.notes, [("warning", "OrcaBuddy camera: Camera not reachable")])
         self.service._camera_opened()
         self.service._camera_failed("Camera not reachable")
         self.assertEqual(len(self.host.notes), 2)

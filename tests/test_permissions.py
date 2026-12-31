@@ -13,9 +13,9 @@ from unittest import mock
 
 from fakes import FakeHost, FakeServer, bambuddy_routes
 
-from orca_bambuddy import service as svc
-from orca_bambuddy import sliced3mf
-from orca_bambuddy.bambuddy import BambuddyClient, BambuddyError, Connection
+from orcabuddy import service as svc
+from orcabuddy import sliced3mf
+from orcabuddy.bambuddy import BambuddyClient, BambuddyError, Connection
 
 AUDIT_DENIAL = PermissionError('Plugin attempted audited operation "open" without permission: audit permission required')
 
@@ -41,10 +41,10 @@ class LoadTimeRequestTest(unittest.TestCase):
     def setUp(self):
         self.storage = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.storage)
-        self.addCleanup(sys.modules.pop, "orca_bambuddy.orca_adapter", None)
+        self.addCleanup(sys.modules.pop, "orcabuddy.orca_adapter", None)
         self.addCleanup(sys.modules.pop, "orca", None)
 
-    LOCAL = ("orca_bambuddy_any.whl",)
+    LOCAL = ("orcabuddy_any.whl",)
     CLOUD = ("_subscribed", "user-1", "3798583d-222d-40a1-8746-36049cfaf834")
     OLD_LOCAL = {"plugin_key": "orca_bambuddy-0.1.0-py3-none-any", "capability": "Bambuddy printer agent",
                  "plugin_version": "0.1.0", "cap_config": {"base_url": "http://old"}}
@@ -59,13 +59,13 @@ class LoadTimeRequestTest(unittest.TestCase):
         os.makedirs(storage, exist_ok=True)
         entries = list(others)
         if settings is not None:
-            entries.append({"plugin_key": key, "capability": "Bambuddy printer agent", "cap_config": settings})
+            entries.append({"plugin_key": key, "capability": "OrcaBuddy printer agent", "cap_config": settings})
         with open(os.path.join(plugins, "config.json"), "w") as f:
             json.dump({"config": entries}, f)
         if state is not None:
             with open(os.path.join(storage, "state.json"), "w") as f:
                 json.dump({"permission_targets": state}, f)
-        return key, os.path.join(plugins, *layout, "__whl_extracted__", "orca_bambuddy", "orca_bambuddy", "orca_adapter.py")
+        return key, os.path.join(plugins, *layout, "__whl_extracted__", "orcabuddy", "orcabuddy", "orca_adapter.py")
 
     def adapter_at(self, module_file, request_permissions=lambda **kw: None):
         """Import orca_adapter with a fake orca module, as if loaded from module_file."""
@@ -78,8 +78,8 @@ class LoadTimeRequestTest(unittest.TestCase):
         patcher = mock.patch.dict(sys.modules, {"orca": orca})
         patcher.start()
         self.addCleanup(patcher.stop)
-        sys.modules.pop("orca_bambuddy.orca_adapter", None)
-        adapter = importlib.import_module("orca_bambuddy.orca_adapter")
+        sys.modules.pop("orcabuddy.orca_adapter", None)
+        adapter = importlib.import_module("orcabuddy.orca_adapter")
         location = mock.patch.object(adapter.plugin_location, "__defaults__", (module_file,))
         location.start()
         self.addCleanup(location.stop)
@@ -117,7 +117,7 @@ class LoadTimeRequestTest(unittest.TestCase):
         self.assertEqual(origin, "https://bb.example")
 
     def test_switch_from_local_to_orcacloud_keeps_the_host(self):
-        local = {"plugin_key": "orca_bambuddy_any", "capability": "Bambuddy printer agent", "plugin_version": "0.2.0",
+        local = {"plugin_key": "orcabuddy_any", "capability": "OrcaBuddy printer agent", "plugin_version": "0.2.0",
                  "cap_config": {"base_url": "https://farma.example"}}
         calls = []
         origin = self.declare(lambda **kw: calls.append(kw), layout=self.CLOUD, others=[self.OLD_LOCAL, local])
@@ -128,11 +128,18 @@ class LoadTimeRequestTest(unittest.TestCase):
         self.assertEqual(self.declare(lambda **kw: calls.append(kw), settings={"base_url": ""}, others=[self.OLD_LOCAL]), "")
 
     def test_newest_other_installation_wins(self):
-        newer = dict(self.OLD_LOCAL, plugin_key="orca_bambuddy_any", plugin_version="0.10.0", cap_config={"base_url": "https://new.example"})
+        newer = dict(self.OLD_LOCAL, plugin_key="orcabuddy_any", plugin_version="0.10.0", cap_config={"base_url": "https://new.example"})
         older_but_later = dict(self.OLD_LOCAL, plugin_key="x", plugin_version="0.9.0", cap_config={"base_url": "https://old.example"})
         calls = []
         origin = self.declare(lambda **kw: calls.append(kw), layout=self.CLOUD, others=[newer, older_but_later])
         self.assertEqual(origin, "https://new.example")
+
+    def test_settings_of_the_plugin_under_its_old_name_are_used(self):
+        old = {"plugin_key": "orca_bambuddy_any", "capability": "Bambuddy printer agent", "plugin_version": "0.7.0",
+               "cap_config": {"base_url": "https://old.example"}}
+        self.assertEqual(self.declare(lambda **kw: None, others=[old]), "https://old.example")
+        new = dict(old, plugin_key="x", capability="OrcaBuddy printer agent", plugin_version="0.1.0", cap_config={"base_url": "https://new.example"})
+        self.assertEqual(self.declare(lambda **kw: None, others=[new, old]), "https://new.example")
 
     def test_camera_relay_host_is_not_asked_for_twice(self):
         calls = []
@@ -163,7 +170,7 @@ class LoadTimeRequestTest(unittest.TestCase):
     def test_agent_camera_never_raises_into_the_device_tab(self):
         _, module_file = self.install()
         adapter = self.adapter_at(module_file)
-        agent = adapter.BambuddyAgent()
+        agent = adapter.OrcaBuddyAgent()
         self.assertEqual(agent.get_camera_stream_mode(), 1)
         self.assertEqual(agent.get_camera_url(), "")  # not loaded yet
         agent.service = types.SimpleNamespace(camera_url=lambda: 1 / 0)
@@ -175,7 +182,7 @@ class LoadTimeRequestTest(unittest.TestCase):
         # Keeps the sidebar's sync button for presets with a 3rd-party print host (Device (Web)).
         _, module_file = self.install()
         adapter = self.adapter_at(module_file)
-        self.assertEqual(adapter.BambuddyAgent().get_filament_sync_mode(), 1)
+        self.assertEqual(adapter.OrcaBuddyAgent().get_filament_sync_mode(), 1)
 
     def test_alpha_signature_means_unaudited_threads(self):
         def alpha(fs_read=()):  # 2.5.0-alpha: fs_read only
@@ -263,10 +270,10 @@ class OpenBambuddyTest(ServiceCase):
 
 class LauncherTest(unittest.TestCase):
     def test_one_process_with_a_fixed_command(self):
-        self.addCleanup(sys.modules.pop, "orca_bambuddy.orca_adapter", None)
+        self.addCleanup(sys.modules.pop, "orcabuddy.orca_adapter", None)
         with mock.patch.dict(sys.modules, {"orca": fake_orca("", lambda **kw: None)}):
-            sys.modules.pop("orca_bambuddy.orca_adapter", None)
-            adapter = importlib.import_module("orca_bambuddy.orca_adapter")
+            sys.modules.pop("orcabuddy.orca_adapter", None)
+            adapter = importlib.import_module("orcabuddy.orca_adapter")
             with mock.patch.object(adapter.subprocess, "Popen") as popen, mock.patch.object(adapter.sys, "platform", "linux"), \
                     mock.patch.object(adapter.webbrowser, "open") as browser:
                 adapter.Host().open_url("http://bambuddy.lan:8000/")
@@ -277,8 +284,8 @@ class LauncherTest(unittest.TestCase):
         # OrcaSlicer matches a process grant against str(args) of subprocess.Popen, verbatim.
         hook_cmd = ["xdg-open", "https://bb.example/"]
         with mock.patch.dict(sys.modules, {"orca": fake_orca("", lambda **kw: None)}):
-            sys.modules.pop("orca_bambuddy.orca_adapter", None)
-            adapter = importlib.import_module("orca_bambuddy.orca_adapter")
+            sys.modules.pop("orcabuddy.orca_adapter", None)
+            adapter = importlib.import_module("orcabuddy.orca_adapter")
             with mock.patch.object(adapter.sys, "platform", "linux"):
                 command, target = adapter.launch_command(svc.dashboard_url("https://bb.example/api/v1"))
         self.assertEqual((command, target), (hook_cmd, str(hook_cmd)))
@@ -315,17 +322,17 @@ class AgentNotStartedTest(unittest.TestCase):
         orca = fake_orca(self.storage, lambda **kw: None)
         events = ("NewProject", "ProjectOpened", "ObjectAdded", "PlateSelected", "PresetSelected", "PrintJobStarted", "SendJobStarted")
         orca.LifecycleEvent = types.SimpleNamespace(**{e: e for e in events})
-        self.agent_id = "bambuddy"
+        self.agent_id = "orcabuddy"
         orca.host.preset_bundle = lambda: types.SimpleNamespace(full_config_value=lambda key: self.agent_id)
         patcher = mock.patch.dict(sys.modules, {"orca": orca})
         patcher.start()
         self.addCleanup(patcher.stop)
-        sys.modules.pop("orca_bambuddy.orca_adapter", None)
-        self.addCleanup(sys.modules.pop, "orca_bambuddy.orca_adapter", None)
-        self.adapter = importlib.import_module("orca_bambuddy.orca_adapter")
+        sys.modules.pop("orcabuddy.orca_adapter", None)
+        self.addCleanup(sys.modules.pop, "orcabuddy.orca_adapter", None)
+        self.adapter = importlib.import_module("orcabuddy.orca_adapter")
         self.host = FakeHost()
         self.adapter.RUNTIME.host = self.host
-        self.agent = self.adapter.BambuddyAgent()
+        self.agent = self.adapter.OrcaBuddyAgent()
         self.agent.service = svc.Service(self.host, self.storage)
         self.ctx = types.SimpleNamespace(device_id="", name="")
 
@@ -357,6 +364,13 @@ class AgentNotStartedTest(unittest.TestCase):
         self.assertEqual(answer, {"action": "print"})
         self.assertEqual(posted, [{"type": "plate", "ok": True, "message": "Plate marked as cleared."}])
         self.assertIn('"can_clear": true', opened["html"])
+
+    def test_a_preset_with_the_old_agent_id_says_what_to_do(self):
+        self.agent_id = "bambuddy"
+        self.agent.on_lifecycle_event("NewProject", self.ctx)
+        self.agent.on_lifecycle_event("NewProject", self.ctx)
+        self.assertEqual(len(self.host.notes), 1)
+        self.assertIn("Create or update presets", self.host.notes[0][1])
 
     def test_silent_when_started_or_not_selected(self):
         self.agent.start_discovery(True, False)

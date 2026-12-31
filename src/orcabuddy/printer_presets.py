@@ -1,4 +1,4 @@
-"""Printer presets that keep the Bambuddy printer agent when the nozzle size changes.
+"""Printer presets that keep the OrcaBuddy printer agent when the nozzle size changes.
 
 OrcaSlicer's nozzle diameter combo picks the next preset by replacing the old nozzle size in the
 selected preset's alias with the new one (PresetBundle::get_similar_printer_preset), and the
@@ -30,7 +30,8 @@ import re
 
 from .matching import normalize_model
 
-AGENT_ID = "bambuddy"  # bambu_dialect.AGENT_ID
+AGENT_ID = "orcabuddy"  # bambu_dialect.AGENT_ID
+OLD_AGENT_ID = "bambuddy"  # up to 0.7.0; presets written for it are offered an update
 SUFFIX = " - Bambuddy"
 VERSION = "2.5.0.0"
 WEB_KEYS = ("bbl_use_printhost", "print_host_webui")
@@ -52,7 +53,7 @@ def variant_of(preset: dict) -> str | None:
 
 
 def preset_content(name: str, parent: str, web_url: str = "") -> dict:
-    """A user preset that inherits everything from ``parent`` and selects the Bambuddy agent,
+    """A user preset that inherits everything from ``parent`` and selects the OrcaBuddy agent,
     in the form OrcaSlicer writes user presets; with ``web_url``, the Device (Web) tab too."""
     data = {
         "from": "User",
@@ -77,6 +78,8 @@ def written_by_plugin(name: str, data) -> bool:
     if web and not (web.get("bbl_use_printhost") == "1" and isinstance(web.get("print_host_webui"), str)):
         return False
     base = {k: v for k, v in data.items() if k not in WEB_KEYS}
+    if base.get("printer_agent") == OLD_AGENT_ID:
+        base["printer_agent"] = AGENT_ID
     return base == preset_content(name, data["inherits"])
 
 
@@ -88,7 +91,7 @@ def plan(models, presets: list[dict], on_disk, owned: set[str], web_url: str = "
     the preset files in the user's machine folder, {name: content or None} (or just names).
     ``owned``: names this plugin created. ``web_url``: Bambuddy's address for Device (Web).
     Rows: {"model", "variant", "parent", "name", "state"}, state one of
-    "ready" (loaded, Bambuddy agent and address), "update" (ours, but written for another
+    "ready" (loaded, OrcaBuddy agent and address), "update" (ours, but written for another
     address or none), "restart" (written, OrcaSlicer not restarted yet), "missing" (can be
     created) or "conflict" (that name is taken by another preset).
     """
@@ -116,7 +119,13 @@ def plan(models, presets: list[dict], on_disk, owned: set[str], web_url: str = "
             data = contents.get(name)
             outdated = (name in owned and written_by_plugin(name, data)
                         and data != preset_content(name, data["inherits"], web_url))
-            if name in loaded and loaded[name].get("printer_agent") != AGENT_ID:
+            old_name = isinstance(data, dict) and data.get("printer_agent") == OLD_AGENT_ID
+            agent = loaded[name].get("printer_agent") if name in loaded else None
+            if old_name:
+                row["state"] = "update"  # also one the user edited: only its agent id changes
+            elif agent == OLD_AGENT_ID and isinstance(data, dict) and data.get("printer_agent") == AGENT_ID:
+                row["state"] = "restart"
+            elif name in loaded and agent != AGENT_ID:
                 row["state"] = "conflict"
             elif outdated:
                 row["state"] = "update"
@@ -176,7 +185,8 @@ def create(user_dir: str, rows: list[dict], web_url: str = "") -> list[str]:
 
 def update(user_dir: str, rows: list[dict], web_url: str = "") -> list[str]:
     """Rewrite the "update" rows for ``web_url``, each only if the file still holds what this
-    plugin wrote. Returns the names rewritten."""
+    plugin wrote. In one the user changed, only the plugin's old agent id is replaced.
+    Returns the names rewritten."""
     done = []
     for row in rows:
         if row.get("state") != "update" or _BAD_NAME.search(row["name"]):
@@ -185,10 +195,14 @@ def update(user_dir: str, rows: list[dict], web_url: str = "") -> list[str]:
         try:
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
-            if not written_by_plugin(row["name"], data):
+            if written_by_plugin(row["name"], data):
+                data = preset_content(row["name"], data["inherits"], web_url)
+            elif isinstance(data, dict) and data.get("printer_agent") == OLD_AGENT_ID:
+                data["printer_agent"] = AGENT_ID
+            else:
                 continue
             with open(path, "w", encoding="utf-8", newline="\n") as f:
-                json.dump(preset_content(row["name"], data["inherits"], web_url), f, indent=4)
+                json.dump(data, f, indent=4, ensure_ascii=False)
                 f.write("\n")
         except (OSError, ValueError):
             continue

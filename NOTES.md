@@ -22,7 +22,7 @@ Everything below is in `src/orca_bambuddy/orca_adapter.py`.
 |---|---|
 | `.whl` plugin, `METADATA` + `top_level.txt` | packaging; `PluginLoader` installs a pure `py3-none-any` wheel and imports the package. The file name is not parsed (`read_wheel_plugin_metadata` reads `.dist-info`), so the wheel ships as `orca_bambuddy_any.whl` (see below) |
 | `@orca.plugin`, `orca.base`, `orca.register_capability` | registration of two capabilities |
-| `orca.printer_agent.PrinterAgentBase`, `AgentInfo` | the "Bambuddy" printer agent (capability *Bambuddy printer agent*, type `printer-connection`, agent id `bambuddy`) |
+| `orca.printer_agent.PrinterAgentBase`, `AgentInfo` | the "OrcaBuddy" printer agent (capability *OrcaBuddy printer agent*, type `printer-connection`, agent id `orcabuddy`) |
 | `orca.pages.PagesPluginCapabilityBase` (`get_ui`, `on_message`, `post_message`) | the Bambuddy tab |
 | `get_config` / `save_config` / `get_default_config` / `has_config_ui` / `get_config_ui` | settings, stored on the agent capability; custom HTML form in the Plugins dialog |
 | `orca.host.plugin.storage()` | folder for `state.json` |
@@ -42,7 +42,7 @@ Printer agent methods implemented: `get_agent_info`, all nine `set_*_fn` callbac
 
 ### How OrcaSlicer drives an agent (read from the source, confirmed in the GUI)
 
-- With `use_printer_agents` on and the preset's `printer_agent` = `bambuddy`,
+- With `use_printer_agents` on and the preset's `printer_agent` = `orcabuddy`,
   `GUI_App::switch_printer_agent` makes the agent live and calls `start_discovery(True, False)` on
   the UI thread. An explicit `printer_agent` overrides the Bambu default even for Bambu Lab presets
   (`GUI_App::resolve_printer_agent_id`).
@@ -420,9 +420,18 @@ load-time request work as on the beta. Changes the agent meets:
 
 The Plugins dialog's thumbnail comes only from an OrcaCloud listing image
 (`PluginDescriptor::thumbnail_url`, "empty for local plugins"). A wheel cannot carry one, so
-`assets/listing.svg`/`.png` is used only for the OrcaCloud listing. It shows a sliced cube in
-OrcaSlicer's teal, an arrow and a printer, with the name. It uses no Bambu Lab or Bambuddy logos,
-so the plugin is not presented as an official product of either.
+`assets/listing.svg`/`.png` is used only for the OrcaCloud listing and the README: the OrcaSlicer logo, an
+arrow and the Bambuddy logo (see NOTICE), always shown with a note that the plugin is unofficial.
+
+### Renamed to OrcaBuddy (after 0.7.0)
+
+New package, wheel name (so a new plugin key), capabilities and agent id, so that it can be installed
+beside nobodyguy's orca-bambuddy. Older entries in this file keep the old names.
+- Settings: `saved_agent_settings` also reads the old capability *Bambuddy printer agent*.
+- Presets: the *- Bambuddy* names stay (process and filament presets may refer to them). `printer_presets.plan`
+  offers those with the old agent id `bambuddy` as "update"; in one the user edited only that id changes.
+- `state.json` (remembered printers, uploads) is not carried over; it only saves clicks and uploads.
+- `_check_live` tells the user when the selected preset still has the old id.
 
 ### Plugin key, updates and OrcaCloud
 
@@ -453,7 +462,9 @@ so the plugin is not presented as an official product of either.
     files of 100 MB;
   - versions must be `X.Y.Z`;
   - GitHub releases can publish through OIDC trusted publishing
-    (`POST https://api.orcaslicer.com/api/v1/plugin-publish/releases`, audience `orcacloud`).
+    (audience `orcacloud`), posting to a URL of the plugin's own (`.../plugin-publish/plugins/<id>/releases`,
+    guide read 2026-12-31; it was one URL for all before);
+  - the listing icon is PNG, JPG, WEBP or GIF, up to 2 MB.
   - The publishing step in `release.yml` is the guide's script.
   - Not exercised: it needs an OrcaCloud account and a connected repository.
 
@@ -582,7 +593,7 @@ nozzle - Bambuddy" switches to "Bambu Lab P1S 0.6 nozzle - Bambuddy" when that e
 BBL's system printer presets are all named "<printer_model> <size> nozzle" (2.5.3 profiles; the
 "... template ..." files are not instantiated). The file the plugin writes to
 `<data_dir>/user/<id>/machine/<name>.json`: `from: User`, `inherits`, `is_custom_defined: "0"`,
-`name`, `printer_settings_id`, `printer_agent: bambuddy`, `version: 2.5.0.0`. The folder scan
+`name`, `printer_settings_id`, `printer_agent: orcabuddy`, `version: 2.5.0.0`. The folder scan
 refuses a file without a parseable `version` (`PresetCollection::load_presets`); a missing `.info`
 is repaired for unsynced user presets. The preset folder is found from `Preset.file` of the user's
 own presets, else "default" when `app_info()` reports no Orca Cloud and no Bambu account. The
@@ -676,7 +687,7 @@ look and wording of Bambuddy's; the icon is our own drawing (Bambuddy is AGPL-3.
 
 ## Verification log
 
-Automated (`python3 -m unittest discover -s tests`): 253 tests, 6 of them live tests that skip
+Automated (`python3 -m unittest discover -s tests`): 256 tests, 6 of them live tests that skip
 without `BAMBUDDY_TEST_URL`. They cover:
 - the REST client against a scripted HTTP server: headers, every error class including Cloudflare
   redirect, 403 and 413, timeouts, refused connections, multipart streaming, cancel, camera token

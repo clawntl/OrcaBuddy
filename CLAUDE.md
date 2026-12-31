@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 OrcaSlicer plugin that sends sliced plates to a Bambuddy server: a printer agent (OrcaSlicer's own
-Print/Send buttons and Device tab) plus a "Bambuddy" tab. Pure Python, standard library only.
+Print/Send buttons and Device tab) plus an "OrcaBuddy" tab. Pure Python, standard library only.
 User docs are `README.md` and the guides in `docs/`, developer docs `CONTRIBUTING.md` and
 `docs/releasing.md`; research, OrcaSlicer internals and the verification log are in `NOTES.md`.
 Read `NOTES.md` before changing how the plugin talks to OrcaSlicer.
@@ -13,7 +13,7 @@ Read `NOTES.md` before changing how the plugin talks to OrcaSlicer.
   `127.0.0.1` instead.
 - Never write API keys, access codes or Cloudflare credentials into the repo.
 - The printer-agent path (Print/Send through OrcaSlicer's dialogs) is the primary feature. Don't
-  defer it or replace it with the Bambuddy-tab fallback.
+  defer it or replace it with the OrcaBuddy-tab fallback.
 - Supported: OrcaSlicer **2.5.0-alpha, 2.5.0-beta and 2.5.0-rc**, all at once, and Bambuddy
   **1.2.5.7**. The alpha's `orca.request_permissions` takes only `fs_read` (a `TypeError` means
   alpha). The beta and rc audit plugin threads. A change must work on all three.
@@ -23,7 +23,7 @@ Read `NOTES.md` before changing how the plugin talks to OrcaSlicer.
 
 ## Layout
 
-- `src/orca_bambuddy/orca_adapter.py`: everything that touches the `orca` module (plugin
+- `src/orcabuddy/orca_adapter.py`: everything that touches the `orca` module (plugin
   registration, printer agent, pages, permissions). Keep plugin-API calls in this file.
   `__version__` here is the plugin version; the wheel build reads it.
 - `service.py`: settings, the worker, send and device threads, jobs and tracking.
@@ -49,7 +49,7 @@ Read `NOTES.md` before changing how the plugin talks to OrcaSlicer.
   (and `BAMBUDDY_TEST_KEY`) are set; point them at a local Docker Bambuddy
   (`ghcr.io/maziggy/bambuddy:1.2.5.7`), not at a production instance.
 - Pictures of the docs: `python3 tools/docs_screenshots.py` (Chrome, Edge or Chromium).
-- Wheel: `python3 tools/build_wheel.py` writes `dist/orca_bambuddy_any.whl`. The file name
+- Wheel: `python3 tools/build_wheel.py` writes `dist/orcabuddy_any.whl`. The file name
   carries no version on purpose: OrcaSlicer keys settings, storage and permissions by it.
 - Releases: `.github/workflows/release.yml` runs from its Run workflow button (patch, minor or
   major step from the last tag, committed to `__version__` by the run; or `current`), on a

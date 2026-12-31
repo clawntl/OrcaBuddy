@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="assets/listing.png" alt="Bambuddy for OrcaSlicer" width="180">
+<img src="assets/listing.png" alt="OrcaBuddy: the OrcaSlicer logo, an arrow, and the Bambuddy logo" width="180">
 
-# Bambuddy for OrcaSlicer
+# OrcaBuddy
 
-**Slice in OrcaSlicer, print through your self-hosted [Bambuddy](https://github.com/maziggy/bambuddy) server,
+**Print from OrcaSlicer through Bambuddy. Slice in OrcaSlicer, print through your self-hosted [Bambuddy](https://github.com/maziggy/bambuddy) server,
 and watch your printers without leaving the slicer.**
 
 [![Build](https://github.com/clawntl/orca-bambuddy/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/clawntl/orca-bambuddy/actions/workflows/build.yml)
@@ -20,7 +20,7 @@ and watch your printers without leaving the slicer.**
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/printers-light.png">
-  <img src="docs/images/printers.png" alt="The Bambuddy tab with three printer cards: job progress, AMS slots, temperatures and smart plugs">
+  <img src="docs/images/printers.png" alt="The OrcaBuddy tab with three printer cards: job progress, AMS slots, temperatures and smart plugs">
 </picture>
 
 </div>
@@ -43,11 +43,11 @@ and watch your printers without leaving the slicer.**
 
 You need OrcaSlicer 2.5, a running Bambuddy server, and about ten minutes.
 
-1. **Download** `orca_bambuddy_any.whl` from the
+1. **Download** `orcabuddy_any.whl` from the
    [latest release](https://github.com/clawntl/orca-bambuddy/releases/latest).
 2. **Install** it in OrcaSlicer: **Plugins > Install plugin ▾ > Install local plugin**. Tick
    **Activate**, restart, and answer **Yes** to the permission request.
-3. **Connect:** create an API key in Bambuddy, enter it with Bambuddy's address in the **Bambuddy**
+3. **Connect:** create an API key in Bambuddy, enter it with Bambuddy's address in the **OrcaBuddy**
    tab under **Setup**, save, and restart OrcaSlicer once more.
 4. **Turn on the Print button:** tick **Preferences > Developer > Use printer agents instead of print
    hosts**, press **Create or update presets** in **Setup**, restart, and select the new
@@ -102,11 +102,13 @@ plugin and find your way around the code. Changes are listed with each
 
 ## Credits and licence
 
-This project continues [orca-bambuddy](https://github.com/nobodyguy/orca-bambuddy) by Jan Gnip and is
+This project continues [orca-bambuddy](https://github.com/nobodyguy/orca-bambuddy) by Jan Gnip, was called
+*orca-bambuddy* itself up to 0.7.0, and is
 maintained by [clawntl](https://github.com/clawntl). The queue, plate and smart plug controls, cost
 centres, power off after a print and the per-nozzle printer presets were adapted from **BamDock**, an
 MIT-licensed fork by the BamDock contributors; see [NOTICE](NOTICE).
 
 Released under the [MIT licence](LICENSE). Please also read the note on [AI training](AI-TRAINING.md).
 
-This is an independent community project, not affiliated with Bambuddy, OrcaSlicer or Bambu Lab.
+OrcaBuddy is an unofficial community plugin, not affiliated with OrcaSlicer, Bambuddy or Bambu Lab. The
+OrcaSlicer and Bambuddy logos belong to their projects and are not covered by this plugin's licence.

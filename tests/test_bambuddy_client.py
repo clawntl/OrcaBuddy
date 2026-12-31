@@ -6,8 +6,8 @@ import unittest
 
 from fakes import FIXTURES, FakeServer, bambuddy_routes
 
-from orca_bambuddy.bambuddy import BambuddyClient, BambuddyError, Connection, normalize_base_url, parse_extra_headers
-from orca_bambuddy.service import test_connection as run_connection_test
+from orcabuddy.bambuddy import BambuddyClient, BambuddyError, Connection, normalize_base_url, parse_extra_headers
+from orcabuddy.service import test_connection as run_connection_test
 
 KEY = "bb_secret_key_value"
 CF_ID, CF_SECRET = "cf-id.access", "cf-secret-value"

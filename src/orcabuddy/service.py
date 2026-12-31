@@ -35,7 +35,7 @@ from .bambuddy import (
 )
 from .camera_relay import CameraRelay
 
-log = logging.getLogger("orca_bambuddy")
+log = logging.getLogger("orcabuddy")
 
 DEFAULT_SETTINGS = {
     "base_url": "",
@@ -89,7 +89,7 @@ HISTORY_PAGE = 25
 CAMERA_FPS = 10  # Bambuddy's default for /camera/stream
 NO_THREADS = (
     "The plugin is not allowed to start its background threads. Restart OrcaSlicer, open the "
-    "Bambuddy tab and answer Yes to the permission prompt."
+    "OrcaBuddy tab and answer Yes to the permission prompt."
 )
 RESTART_FOR_NETWORK = (
     "OrcaSlicer has not allowed the plugin to connect to {host} yet. Restart OrcaSlicer and "
@@ -263,7 +263,7 @@ def test_connection(client: BambuddyClient) -> dict:
             optional.setdefault(flag, []).append(what)
     if auth_enabled:
         for flag, whats in optional.items():
-            lines.append(("info", f"Optional: '{SCOPE_LABELS[flag]}' ({flag}) would let the Bambuddy tab {', '.join(whats)}."))
+            lines.append(("info", f"Optional: '{SCOPE_LABELS[flag]}' ({flag}) would let the OrcaBuddy tab {', '.join(whats)}."))
     try:
         printers = client.printers()
         lines.append(("ok", f"{len(printers)} printer(s) visible."))
@@ -488,7 +488,7 @@ class Service:
     # ---- lifecycle ------------------------------------------------------------
 
     def ensure_started(self) -> bool:
-        """Start the plugin threads: a worker for the Bambuddy tab, job tracking and other
+        """Start the plugin threads: a worker for the OrcaBuddy tab, job tracking and other
         requests, a runner for sends, and one for OrcaSlicer's device list and Device tab, so
         a slow page refresh cannot hold up the status OrcaSlicer needs every few seconds.
         Call it on the UI thread: OrcaSlicer asks the user once for permission to create
@@ -626,7 +626,7 @@ class Service:
         try:
             fn(*args)
         except Exception:  # noqa: BLE001 - keep the worker alive, the traceback goes to the python log
-            log.exception("Bambuddy plugin task %s failed", getattr(fn, "__name__", fn))
+            log.exception("OrcaBuddy plugin task %s failed", getattr(fn, "__name__", fn))
 
     # ---- page ----------------------------------------------------------------
 
@@ -1152,13 +1152,13 @@ class Service:
         if result["ok"]:
             self.host.notify("success", result["message"], "Open in Bambuddy", self.open_bambuddy)
         else:
-            self.host.notify("error", "Bambuddy: " + result["message"])
+            self.host.notify("error", "OrcaBuddy: " + result["message"])
         return result
 
     def _send(self, job: SendJob, progress, cancelled) -> dict:
         client = self.client
         if client is None:
-            raise BambuddyError("bad_url", self._no_client("Set the Bambuddy URL and API key in the Bambuddy tab first."))
+            raise BambuddyError("bad_url", self._no_client("Set the Bambuddy URL and API key in the OrcaBuddy tab first."))
         info = sliced3mf.inspect(job.path)
         name = job.name or info.filename
         problem = sliced3mf.filename_problem(name)
@@ -1365,7 +1365,7 @@ class Service:
 
     def _connect_failed(self, dev: str, reason: str) -> None:
         self.agent.emit("local_connect", 1, dev, reason)
-        self.host.notify("error", "Bambuddy: " + reason)
+        self.host.notify("error", "OrcaBuddy: " + reason)
 
     def agent_connect(self, dev: str, access_code: str) -> None:
         """connect_printer(): report the version, a first status, then 'connected'."""
@@ -1375,7 +1375,7 @@ class Service:
             self._connect_failed(dev, PRINT_HOST_DEVICE)
             return
         if client is None:
-            self._connect_failed(dev, self._no_client("Bambuddy URL not set. Enter it in the Bambuddy tab."))
+            self._connect_failed(dev, self._no_client("Bambuddy URL not set. Enter it in the OrcaBuddy tab."))
             return
         try:
             printer = self.printer_for_dev(dev)
@@ -1413,7 +1413,7 @@ class Service:
             if a.failing_since is not None:
                 log.info("Status of %s is back", dev)
                 if a.failure_reported:
-                    self.host.notify("info", f"Bambuddy: the status of {printer.get('name') or dev} is back.")
+                    self.host.notify("info", f"OrcaBuddy: the status of {printer.get('name') or dev} is back.")
             a.failing_since, a.failure_reported = None, False
             a.last_status[dev] = status
         # Sticky: an offline status must not turn a two-hotend printer into a one-hotend one.
@@ -1470,7 +1470,7 @@ class Service:
         if not a.failure_reported:
             a.failure_reported = True
             name = printer.get("name") or dev
-            self.host.notify("warning", f"Bambuddy: no status of {name} for {STATUS_STALE_S} s: {e.message}")
+            self.host.notify("warning", f"OrcaBuddy: no status of {name} for {STATUS_STALE_S} s: {e.message}")
         return {"connected": False}
 
     def agent_command(self, dev: str, json_str: str) -> int:
@@ -1542,7 +1542,7 @@ class Service:
         log.warning("Camera stream failed: %s", reason)
         if not self._camera_failure_reported:
             self._camera_failure_reported = True
-            self.host.notify("warning", f"Bambuddy camera: {reason}")
+            self.host.notify("warning", f"OrcaBuddy camera: {reason}")
 
     def _camera_opened(self) -> None:
         self._camera_failure_reported = False
@@ -1630,7 +1630,7 @@ class Service:
         dev = getattr(params, "dev_id", "")
         printer = bd.find_printer(self._printers, dev)
         if printer is None:
-            self.host.notify("error", "Bambuddy: the selected printer is not known to Bambuddy (any more).")
+            self.host.notify("error", "OrcaBuddy: the selected printer is not known to Bambuddy (any more).")
             return bd.ERR_FAILED
         pid = printer["id"]
         default = self.cfg["default_action"]
@@ -1688,7 +1688,7 @@ class Service:
         update(bd.STAGE_CREATE, 0, "Preparing")
         if not self.run_job(worker):
             update(bd.STAGE_ERROR, bd.ERR_UPLOAD_FAILED, NO_THREADS)
-            self.host.notify("error", "Bambuddy: " + NO_THREADS)
+            self.host.notify("error", "OrcaBuddy: " + NO_THREADS)
             return bd.ERR_FAILED
         while True:
             try:

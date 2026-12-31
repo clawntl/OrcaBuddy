@@ -48,7 +48,6 @@ _STYLE = r"""
 
   header { position: sticky; top: 0; z-index: 5; background: var(--orca-bg); padding: 12px 0 0; }
   .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
-  .logo { width: 22px; height: 22px; border-radius: 6px; background: var(--bb); display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 700; }
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12px;
           border: 1px solid var(--line); color: var(--muted); font-weight: 400; }
   .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
@@ -228,7 +227,7 @@ document.getElementById("cf_access_enabled").addEventListener("change", toggleCf
 _PAGE_BODY = r"""</head><body>
 <header>
   <div class="row">
-    <div class="brand"><span class="logo">B</span>Bambuddy</div>
+    <div class="brand">OrcaBuddy</div>
     <span id="conn" class="chip"><span class="dot"></span><span id="conn-text">Connecting</span></span>
     <span id="server" class="muted small"></span>
     <span class="grow"></span>
@@ -268,7 +267,7 @@ _PAGE_BODY = r"""</head><body>
   <div class="card">
     <div class="muted small">Export with <i>File &gt; Export &gt; Export plate sliced file</i> into <span id="folder"></span>,
       or enter the path of a .gcode.3mf file. OrcaSlicer's own Print and Send buttons do the same when the printer
-      preset uses the Bambuddy printer agent (see Setup).</div>
+      preset uses the OrcaBuddy printer agent (see Setup).</div>
     <div class="row" style="margin-top:8px"><select id="files" class="grow"></select><button id="btn-files">Refresh</button></div>
     <div class="row" style="margin-top:6px"><input type="text" id="path" placeholder="/path/to/plate.gcode.3mf" class="grow">
       <button id="btn-load">Load</button></div>
@@ -363,10 +362,10 @@ _PAGE_SETUP = r"""
   <h3>OrcaSlicer's Print and Send buttons</h3>
   <div class="card">
     <div class="small">Enable <i>Preferences &gt; Developer &gt; Use printer agents instead of print hosts</i>, then select a
-      printer preset whose <i>Printer Agent</i> is <b>Bambuddy</b>. Your Bambuddy printers appear in the print dialog and
+      printer preset whose <i>Printer Agent</i> is <b>OrcaBuddy</b>. Your Bambuddy printers appear in the print dialog and
       the Device tab.</div>
     <div class="small muted" style="margin-top:6px">This creates one "&lt;system preset&gt; - Bambuddy" user preset per nozzle
-      size for the models of your Bambuddy printers, so OrcaSlicer's nozzle size switch keeps the Bambuddy agent. They also
+      size for the models of your Bambuddy printers, so OrcaSlicer's nozzle size switch keeps the OrcaBuddy agent. They also
       add a <b>Device (Web)</b> tab next to the Device tab with Bambuddy itself, as for a Klipper printer with Mainsail
       (they turn on <i>Use 3rd-party print host</i> with your Bambuddy address as the device UI; printing still goes
       through the agent). OrcaSlicer loads them at its next start; select one of them afterwards.</div>
@@ -915,7 +914,7 @@ _CHOOSER_BODY = r"""</head><body style="padding:14px 18px">
 </div>
 <div id="hint" class="small error" style="margin-top:8px"></div>
 <label class="small muted" style="display:block;margin-top:12px"><input type="checkbox" id="dont_ask"> Don't ask again; use these choices
-  (change it in the Bambuddy tab, Setup)</label>
+  (change it in the OrcaBuddy tab, Setup)</label>
 <div class="row" style="margin-top:14px; justify-content:flex-end">
   <button id="cancel">Cancel</button><button id="ok" class="primary">Send to Bambuddy</button>
 </div>
@@ -938,7 +937,7 @@ if (ctx.plate) {
   const btn = $("clear"), note = $("plate-note"), pill = document.createElement("span");
   $("where").append(pill);
   const label = clear => { pill.className = "platepill" + (clear ? " clear" : ""); pill.textContent = clear ? "Plate Clear" : "Plate not Clear"; };
-  // Two clicks, as in the Bambuddy tab: a waiting job may start at once.
+  // Two clicks, as in the OrcaBuddy tab: a waiting job may start at once.
   let armed = 0;
   const reset = () => { clearTimeout(armed); armed = 0; btn.classList.remove("armed"); btn.innerHTML = PLATE_ICON + "Mark plate as cleared"; };
   label(false); reset();

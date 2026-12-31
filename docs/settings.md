@@ -1,7 +1,7 @@
 # Settings
 
-All settings are on the **Setup** page of the Bambuddy tab. Those on its **Connection** card are also in
-**Plugins > orca-bambuddy > Config** (select *Bambuddy printer agent*); library folder, cost centre and
+All settings are on the **Setup** page of the OrcaBuddy tab. Those on its **Connection** card are also in
+**Plugins > OrcaBuddy > Config** (select *OrcaBuddy printer agent*); library folder, cost centre and
 power are on the **Send defaults** card. Saved secrets are never shown
 again: leave the field empty to keep one, or tick **Forget the saved ...** to remove it.
 
@@ -17,7 +17,7 @@ again: leave the field empty to keep one, or tick **Forget the saved ...** to re
 | CA file | empty | PEM file of [your own certificate](remote-access.md#https-with-your-own-certificate) |
 | Timeout (s) | 15 | for each request; uploads may pause for up to 120 s |
 | Upload limit (MB) | 0 | 0 means no limit, or 100 MB behind Cloudflare |
-| Status refresh (s) | 5 | how often the Bambuddy tab refreshes while visible |
+| Status refresh (s) | 5 | how often the OrcaBuddy tab refreshes while visible |
 
 ## Sending
 

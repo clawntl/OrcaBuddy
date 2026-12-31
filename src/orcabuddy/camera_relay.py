@@ -26,7 +26,7 @@ CHUNK = 64 * 1024
 DEFAULT_CONTENT_TYPE = "multipart/x-mixed-replace; boundary=frame"  # Bambuddy's
 NO_PICTURE = "Bambuddy sent no picture. Check the printer's camera in Bambuddy; its log names the reason."
 
-log = logging.getLogger("orca_bambuddy")
+log = logging.getLogger("orcabuddy")
 
 
 class _Server(http.server.ThreadingHTTPServer):

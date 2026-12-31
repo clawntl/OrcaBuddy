@@ -15,9 +15,9 @@ from unittest import mock
 from fakes import FakeHost
 from test_permissions import fake_orca
 
-from orca_bambuddy import filament_export as fe
-from orca_bambuddy import service as svc
-from orca_bambuddy.filament_library import CONFIG_KINDS, LIBRARY_FILAMENT_IDS
+from orcabuddy import filament_export as fe
+from orcabuddy import service as svc
+from orcabuddy.filament_library import CONFIG_KINDS, LIBRARY_FILAMENT_IDS
 
 
 # OrcaSlicer's serialization (Config.cpp escape_string_cstyle / escape_strings_cstyle, and the
@@ -218,10 +218,10 @@ class AdapterTest(unittest.TestCase):
         collection = types.SimpleNamespace(size=lambda: len(presets), preset=lambda i: presets[i])
         orca = fake_orca("", lambda **kw: None)
         orca.host.preset_bundle = lambda: types.SimpleNamespace(filaments=collection)
-        self.addCleanup(sys.modules.pop, "orca_bambuddy.orca_adapter", None)
+        self.addCleanup(sys.modules.pop, "orcabuddy.orca_adapter", None)
         with mock.patch.dict(sys.modules, {"orca": orca}):
-            sys.modules.pop("orca_bambuddy.orca_adapter", None)
-            adapter = importlib.import_module("orca_bambuddy.orca_adapter")
+            sys.modules.pop("orcabuddy.orca_adapter", None)
+            adapter = importlib.import_module("orcabuddy.orca_adapter")
             found = adapter.library_filament_candidates()
         self.assertEqual([c.name for c in found], ["Elegoo PLA Basic @System"])
         self.assertEqual(found[0].read_config()["filament_vendor"], "Elegoo")

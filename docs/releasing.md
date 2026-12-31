@@ -17,8 +17,8 @@ For maintainers.
 3. Type release notes, or leave them empty to have them generated from the pull requests and commits.
 4. Run it.
 
-The run tests the code, writes the version to `__version__` in `src/orca_bambuddy/orca_adapter.py`, commits
-*Release X.Y.Z*, and creates the release with `orca_bambuddy_any.whl` attached. It changes nothing when the
+The run tests the code, writes the version to `__version__` in `src/orcabuddy/orca_adapter.py`, commits
+*Release X.Y.Z*, and creates the release with `orcabuddy_any.whl` attached. It changes nothing when the
 version is already released, when the step would go below a `__version__` you set by hand (pick *current*), or
 when the branch got new commits during the run.
 
@@ -42,17 +42,18 @@ with **Browse plugins** in OrcaSlicer and updated from the Plugins dialog.
 
 Once:
 
-1. Sign in, open **Plugins > Shared Plugins** and click **+**.
-2. Upload `orca_bambuddy_any.whl`, and `assets/listing.png` as the image. Write the description; the README's
+1. Sign in, open **Plugins > Shared** and click **+**.
+2. Add `orcabuddy_any.whl`, and `assets/listing.png` under **Upload icon**.
+3. Check the **Name** (OrcaBuddy) and write the description. Say that the plugin is unofficial; the README's
    introduction and feature list work well.
-3. Set the **Version** (`X.Y.Z`), the **Type**, and 2.5.0-alpha or later as **Compatible OrcaSlicer Version**.
-   Add tags, tick **Public Plugin**, and click **Create plugin**.
-4. To publish later versions from GitHub, open **Edit plugin > GitHub publishing** and connect this repository.
-   Then set the repository variable `ORCACLOUD_PUBLISH` to `true` in **Settings > Secrets and variables >
-   Actions > Variables**. No secret is needed: the workflow signs in with GitHub's OIDC token.
+4. Set the **Version** (`X.Y.Z`) and **Min. OrcaSlicer version** (2.5.0). Add tags, turn on **Public plugin**,
+   and click **Create plugin**. It is live at once.
+5. To publish later versions from GitHub, open **Edit plugin > GitHub publishing**, enter this repository and
+   click **Connect**. Copy the **Release workflow URL** into the repository variable `ORCACLOUD_PUBLISH_URL`
+   (**Settings > Secrets and variables > Actions > Variables**). No secret is needed: the workflow signs in
+   with GitHub's OIDC token.
 
 From then on each release is uploaded too, with its notes as the changelog. Without the connection, use **Edit
 plugin** to replace the file, raise the version and add the changelog.
 
-The image is rendered from its source with
-`inkscape assets/listing.svg -o assets/listing.png -w 1024 -h 1024`.
+The image combines the OrcaSlicer and Bambuddy logos; see [NOTICE](../NOTICE).

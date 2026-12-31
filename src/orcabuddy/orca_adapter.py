@@ -34,21 +34,28 @@ from . import ui
 from .camera_relay import RELAY_ORIGIN
 
 __version__ = "0.7.0"
-AGENT_CAPABILITY = "Bambuddy printer agent"
-PAGE_CAPABILITY = "Bambuddy"
+AGENT_CAPABILITY = "OrcaBuddy printer agent"
+PAGE_CAPABILITY = "OrcaBuddy"
+# Up to 0.7.0 this plugin was orca-bambuddy: its settings are stored under this name.
+OLD_AGENT_CAPABILITY = "Bambuddy printer agent"
 AGENT_NOT_STARTED = (
-    "Bambuddy: OrcaSlicer selected this printer preset before the Bambuddy printer agent was "
+    "OrcaBuddy: OrcaSlicer selected this printer preset before the OrcaBuddy printer agent was "
     "ready, so the Device tab does not list your Bambuddy printers. Select another printer "
     "preset and then this one again."
 )
 
+OLD_PRESET_SELECTED = (
+    "OrcaBuddy: this printer preset still uses the plugin's old name. Open the OrcaBuddy tab, Setup, press "
+    "Create or update presets, and restart OrcaSlicer."
+)
+
 OWN_FILAMENTS_TTL_S = 30  # how often OrcaSlicer's presets are read again for the slots' filament ids
 
-log = logging.getLogger("orca_bambuddy")
+log = logging.getLogger("orcabuddy")
 if not log.handlers:
     # stderr is teed into OrcaSlicer's data_dir()/log/python_*.log
     _handler = logging.StreamHandler(sys.stderr)
-    _handler.setFormatter(logging.Formatter("[bambuddy] %(levelname)s %(message)s"))
+    _handler.setFormatter(logging.Formatter("[orcabuddy] %(levelname)s %(message)s"))
     log.addHandler(_handler)
     log.setLevel(logging.INFO)
 
@@ -67,7 +74,7 @@ class Host:
     }
 
     def __init__(self):
-        self.page = None  # BambuddyPage capability, once loaded
+        self.page = None  # OrcaBuddyPage capability, once loaded
 
     def post_page(self, message: dict) -> None:
         page = self.page
@@ -103,7 +110,7 @@ class Host:
             webbrowser.open(url)  # no xdg-open: let Python look for a browser
         except OSError as e:
             log.warning("Could not open %s: %s", url, e)
-            self.notify("warning", f"Bambuddy: could not open the browser ({e}). Open {url} yourself.")
+            self.notify("warning", f"OrcaBuddy: could not open the browser ({e}). Open {url} yourself.")
 
 
 class Runtime:
@@ -115,7 +122,7 @@ class Runtime:
         self.agent = None  # the capability that stores the settings
         self.users = 0
         self.network_grant: str | None = None  # see declare_permissions()
-        self.inactive_reported = False  # see BambuddyAgent._check_live()
+        self.inactive_reported = False  # see OrcaBuddyAgent._check_live()
         self.own_ids_read = 0.0
 
     @property
@@ -223,11 +230,12 @@ def saved_agent_settings(plugins_dir: str, key: str) -> tuple[dict | None, str |
     This installation's own settings, or, while it has none, those of another installation
     of this plugin: a local wheel and an OrcaCloud subscription have different plugin keys,
     so switching between them would otherwise start from empty settings. Of several, the one
-    with the highest plugin version, then the one saved last. (None, None) when there are
+    under the current name before the old one, with the highest plugin version, saved last. (None, None) when there are
     none. Raises OSError or ValueError when the store cannot be read.
     """
     with open(os.path.join(plugins_dir, "config.json"), encoding="utf-8") as f:
-        entries = [e for e in json.load(f).get("config") or [] if e.get("capability") == AGENT_CAPABILITY]
+        entries = [e for e in json.load(f).get("config") or [] 
+                   if e.get("capability") in (AGENT_CAPABILITY, OLD_AGENT_CAPABILITY)]
     own = [e for e in entries if e.get("plugin_key") == key]
     if own:
         return own[-1].get("cap_config") or {}, key
@@ -238,7 +246,7 @@ def saved_agent_settings(plugins_dir: str, key: str) -> tuple[dict | None, str |
     def rank(item):
         n, entry = item
         version = tuple(int(p) if p.isdigit() else 0 for p in str(entry.get("plugin_version") or "").split("."))
-        return version, n
+        return entry.get("capability") == AGENT_CAPABILITY, version, n
 
     best = max(others, key=rank)[1]
     return best["cap_config"], best.get("plugin_key")
@@ -277,7 +285,7 @@ def adopt_settings_of_other_installation(agent) -> None:
         return
     if agent.save_config(json.dumps(svc.merge_settings(cfg))):
         log.info("Settings copied from the plugin installation %s", source)
-        RUNTIME.host.notify("info", "Bambuddy: settings copied from the other installation of this plugin.")
+        RUNTIME.host.notify("info", "OrcaBuddy: settings copied from the other installation of this plugin.")
 
 
 def declare_permissions() -> str | None:
@@ -517,7 +525,7 @@ def choose_action(file_label: str, target_label: str, default: str, options: dic
     return answer if answer.get("action") in svc.ACTIONS else None
 
 
-class BambuddyAgent(orca.printer_agent.PrinterAgentBase):
+class OrcaBuddyAgent(orca.printer_agent.PrinterAgentBase):
     """Printer connection: Bambuddy printers in the device list, Print/Send go to Bambuddy."""
 
     def __init__(self):
@@ -528,7 +536,7 @@ class BambuddyAgent(orca.printer_agent.PrinterAgentBase):
         return AGENT_CAPABILITY
 
     def get_agent_info(self):
-        return orca.printer_agent.AgentInfo(bd.AGENT_ID, "Bambuddy", __version__, "Print through a Bambuddy server")
+        return orca.printer_agent.AgentInfo(bd.AGENT_ID, "OrcaBuddy", __version__, "Print through a Bambuddy server")
 
     # -- lifecycle and settings --
     def on_load(self):
@@ -656,10 +664,15 @@ class BambuddyAgent(orca.printer_agent.PrinterAgentBase):
         # what to do, once.
         if RUNTIME.inactive_reported or self.service is None or self.service.agent.live:
             return
-        if selected_printer_agent() != bd.AGENT_ID:
+        selected = selected_printer_agent()
+        if selected == printer_presets.OLD_AGENT_ID:
+            RUNTIME.inactive_reported = True
+            RUNTIME.host.notify("warning", OLD_PRESET_SELECTED)
+            return
+        if selected != bd.AGENT_ID:
             return
         RUNTIME.inactive_reported = True
-        log.warning("The selected printer preset uses the Bambuddy agent, but OrcaSlicer has not started it")
+        log.warning("The selected printer preset uses the OrcaBuddy agent, but OrcaSlicer has not started it")
         RUNTIME.host.notify("warning", AGENT_NOT_STARTED)
 
     def start_send_gcode_to_sdcard(self, params, update_fn, cancel_fn, wait_fn):
@@ -694,8 +707,8 @@ class BambuddyAgent(orca.printer_agent.PrinterAgentBase):
     def request_bind_ticket(self): return (bd.OK, "")
 
 
-class BambuddyPage(orca.pages.PagesPluginCapabilityBase):
-    """The Bambuddy tab: printer status, camera, tracked sends, manual send, settings."""
+class OrcaBuddyPage(orca.pages.PagesPluginCapabilityBase):
+    """The OrcaBuddy tab: printer status, camera, tracked sends, manual send, settings."""
 
     def __init__(self):
         super().__init__()
@@ -710,7 +723,7 @@ class BambuddyPage(orca.pages.PagesPluginCapabilityBase):
 
     def get_icon(self):
         # A 20 px tab icon in the style of OrcaSlicer's own (white strokes on the dark tab bar).
-        return os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "bambuddy_tab.svg")
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "orcabuddy_tab.svg")
 
     def on_load(self):
         self.service = RUNTIME.attach()
@@ -906,7 +919,7 @@ class BambuddyPage(orca.pages.PagesPluginCapabilityBase):
                                             web_url)
                 written = printer_presets.create(user_dir, rows, web_url)
                 updated = printer_presets.update(user_dir, rows, web_url)
-                owned |= set(written)
+                owned |= set(written) | set(updated)
                 changed = len(written) + len(updated)
                 reply["message"] = (f"{changed} preset(s) written. Restart OrcaSlicer to use them."
                                     if changed else "Nothing to create or update.")
@@ -930,8 +943,8 @@ class BambuddyPage(orca.pages.PagesPluginCapabilityBase):
 
 
 @orca.plugin
-class BambuddyPlugin(orca.base):
+class OrcaBuddyPlugin(orca.base):
     def register_capabilities(self):
         RUNTIME.network_grant = declare_permissions()
-        orca.register_capability(BambuddyAgent)
-        orca.register_capability(BambuddyPage)
+        orca.register_capability(OrcaBuddyAgent)
+        orca.register_capability(OrcaBuddyPage)

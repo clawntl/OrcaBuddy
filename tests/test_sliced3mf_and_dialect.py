@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 from fakes import FIXTURES, make_sliced_3mf
 
-from orca_bambuddy import bambu_dialect as bd
-from orca_bambuddy import sliced3mf
-from orca_bambuddy.service import job_name_from_params
+from orcabuddy import bambu_dialect as bd
+from orcabuddy import sliced3mf
+from orcabuddy.service import job_name_from_params
 
 
 class SlicedFileTest(unittest.TestCase):

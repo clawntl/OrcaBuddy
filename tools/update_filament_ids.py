@@ -1,4 +1,4 @@
-"""Regenerate src/orca_bambuddy/filament_ids.py from OrcaSlicer's own id table.
+"""Regenerate src/orcabuddy/filament_ids.py from OrcaSlicer's own id table.
 
 Usage:
     python3 tools/update_filament_ids.py [PATH_OR_TAG]
@@ -16,7 +16,7 @@ import sys
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / "src" / "orca_bambuddy" / "filament_ids.py"
+OUT = ROOT / "src" / "orcabuddy" / "filament_ids.py"
 URL = "https://raw.githubusercontent.com/OrcaSlicer/OrcaSlicer/{tag}/resources/printers/bambu_filament_ids.json"
 
 
@@ -24,7 +24,7 @@ def load(arg: str) -> tuple[dict, str]:
     path = pathlib.Path(arg)
     if path.is_file():
         return json.loads(path.read_text(encoding="utf-8")), path.name
-    request = urllib.request.Request(URL.format(tag=arg), headers={"User-Agent": "orca-bambuddy-tools"})
+    request = urllib.request.Request(URL.format(tag=arg), headers={"User-Agent": "orcabuddy-tools"})
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.load(response), f"OrcaSlicer {arg}"
 
