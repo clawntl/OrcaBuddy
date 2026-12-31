@@ -1,4 +1,4 @@
-"""Export the filaments ticked in OrcaSlicer as presets Bambuddy can import.
+"""Export the filaments ticked in OrcaSlicer, and the user's own, as presets Bambuddy can import.
 
 Bambuddy offers only Bambu's own filaments as built-in presets. A filament of OrcaSlicer's
 library (Elegoo, FilAr, COEX, ...) reaches its spool form and slot dialog only as a preset
@@ -6,7 +6,8 @@ of the user's, and only one that carries the library filament_id makes OrcaSlice
 filaments" select the library preset again (PresetBundle::sync_ams_list matches by
 filament_id). This writes one flat preset per ticked library filament, with that id, into a
 .zip that Bambuddy's Profiles > Local > Import reads (orca_profiles.import_orca_file: one
-JSON per entry, the "type" field decides the kind, an existing name is skipped).
+JSON per entry, the "type" field decides the kind, an existing name is skipped). The user's own
+filaments come ready-made from custom_filaments.export_presets.
 
 Pure functions; orca_adapter.py collects the presets from OrcaSlicer.
 """
@@ -44,6 +45,7 @@ class ExportResult:
     built_in: list[str] = field(default_factory=list)  # Bambuddy has them already
     unknown: list[str] = field(default_factory=list)  # not in this plugin's library table
     unknown_keys: set[str] = field(default_factory=set)  # options written as serialized
+    content: bytes = b""  # the .zip
 
 
 def filament_name(preset_name: str) -> str:
@@ -183,16 +185,22 @@ def build_zip(presets: list[dict]) -> bytes:
     return buf.getvalue()
 
 
-def export(candidates: list[Candidate], path: str) -> ExportResult:
-    """Write the .zip to ``path`` (also when nothing is exported, so no stale file is left)."""
+def export(candidates: list[Candidate], path: str, own: list[dict] | tuple = ()) -> ExportResult:
+    """Write the .zip to ``path`` (also when nothing is exported, so no stale file is left).
+    ``own``: finished presets of the user's filaments; they win over a library one of that name."""
     result = ExportResult(path=path)
     chosen, result.built_in, result.unknown = choose(candidates)
-    presets = []
+    presets = list(own)
+    result.exported += [data["name"] for data in presets]
+    taken = {name.casefold() for name in result.exported}
     for name, cand in sorted(chosen.items()):
+        if name.casefold() in taken:
+            continue
         data, unknown = preset_json(name, LIBRARY_FILAMENT_IDS[name], cand.read_config())
         presets.append(data)
         result.unknown_keys |= unknown
         result.exported.append(name)
+    result.content = build_zip(presets)
     with open(path, "wb") as f:
-        f.write(build_zip(presets))
+        f.write(result.content)
     return result

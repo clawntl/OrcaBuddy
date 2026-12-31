@@ -156,6 +156,42 @@ What the plugin can read:
   The `.zip` goes to the plugin's storage folder; *Show in folder* opens it with the same
   opener as the Bambuddy links (one prompt per command line on 2.5.0-beta and later).
 
+### The user's own filaments
+
+`custom_filaments.py`. Read in OrcaSlicer's source at 2.5.0-alpha, beta, rc, 2.5.0 and 2.5.5:
+
+- Sync considers only base presets: `get_preset_base(f) == &f` in `PresetBundle::sync_ams_list` and
+  `get_ams_cobox_infos`. That is a system preset, or a user preset whose `inherits` is empty. A
+  "Save as" copy never matches. Since 2.5.0-rc a slot whose selected preset is a compatible user
+  preset with the synced filament's id keeps it (`synced_preset_name`), not in alpha and beta.
+- "Create Filament" (`CreatePresetsDialog.cpp`) makes one root preset per printer preset, named
+  "<name> @<printer preset>", all with one `filament_id`: "P" and 7 digits of the MD5 of the name
+  (`get_filament_id`). The plugin writes the same into `<data dir>/user/<id>/filament/base/`
+  (`path_from_name(name, detach=true)`; `load_presets` reads `base` first).
+- `set_custom_preset_alias` cuts a root filament preset's name at "@", in all five versions, so the
+  presets show as one filament, and `PreferedFilamentsProfileMatch` picks the one with the same
+  alias when the nozzle size changes. It ignores `is_external` presets (just imported), one more
+  reason for the restart.
+- `Preset::filament_id` has no binding, but `Preset::save` writes it into the file of a root user
+  preset, and `Preset.file` names the file. The data folder may be read on the UI thread.
+- `is_compatible_with_parent_printer`: `compatible_printers` with the system printer preset covers
+  the "- Bambuddy" preset that inherits from it.
+- With `enable_pressure_advance` on, `GCodeWriter::set_pressure_advance` writes `M900 K... L1000
+  M10` for a Bambu printer, which overrides the slot's K profile. Off by default in new filaments.
+- `project_settings.config`: `different_settings_to_system` and `inherits_group` are [process,
+  filament 1, ..., printer]; `filament_self_index` names the filament of each value where a printer
+  has several nozzle types.
+- The page reads the one settings entry out of a `.3mf` itself (`settingsOf`) and sends it still
+  compressed: a page's file input gives no path, and a project can be tens of megabytes.
+
+Bambuddy (1.2.5.7, 1.3.2, 1.4.1): assigning a spool sends the preset's own `filament_id`;
+*Configure AMS Slot* sends a generic one for any local preset, and *Add K-Profile* files a profile
+for a local preset under the generic id (`filamentPresets.ts`), which realigns the slot to it. All
+three record the preset's name and the id sent in `slot-presets`, from which `slot_filament_ids`
+recovers the filament by name. `POST /local-presets/import` needs `settings:update`, denied to every
+API key, so the direct import works only with authentication off; `GET /local-presets/` needs
+`settings:read`, which Read Status gives.
+
 ### Device tab connection
 
 Read from `DeviceManager.cpp` (2.5.0-alpha):
@@ -841,3 +877,12 @@ Bambuddy web tab removed (2026-12-11), at the user's request: Device (Web) cover
 Bambuddy setting. Removed with it: `web_frame.py`, the "Web tab port" setting,
 `BambuddyClient.page_headers`, `test_web_frame.py`. A stored `web_port` is ignored
 (`merge_settings` keeps known keys only).
+
+Own filaments (2026-12-31). Unit tests (`test_custom_filaments.py`). End to end outside OrcaSlicer:
+a MakerWorld project made for an A1 mini read by the page script in Chrome, added through the
+adapter against a fake host over the real 2.5.5 BBL and library profiles (P1S), imported into a
+running Bambuddy 1.4.1 (authentication off), its slot presets read back: a slot set by spool
+assignment (`P...`) and one set with Configure AMS Slot (`GFG99`) both report the filament's id,
+which selects the preset for each of the four nozzle sizes; before, the second was Generic PETG.
+Not yet checked in OrcaSlicer: that it loads the written presets, the file button in its web view on
+each platform (hence the path field), and Sync filaments itself.

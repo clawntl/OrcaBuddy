@@ -11,7 +11,7 @@ server, and watch your printers without leaving the slicer.
 - **Your Bambuddy printers in OrcaSlicer**: they appear in the Device tab and the print dialog,
   with live state, temperatures, progress, layers, AMS slots and the live camera. OrcaSlicer maps
   filaments to AMS slots and warns when the plate was sliced for a different printer model.
-- **A Bambuddy tab** in OrcaSlicer's colours with Bambuddy's green, in four pages:
+- **A Bambuddy tab** in OrcaSlicer's colours with Bambuddy's green, in five pages:
   - **Printers**: a card per printer with state, job, progress, layer, remaining time, the loaded
     filaments (AMS slots and external spool, named after the Bambuddy preset of the slot),
     temperatures, errors, a camera snapshot, **Plate is clear** when Bambuddy waits for it, and the
@@ -20,7 +20,9 @@ server, and watch your printers without leaving the slicer.
     another printer of its model, resume a held queue. **History** (Bambuddy 1.3) with
     **Print again**.
   - **Send**: send an exported sliced file, with library folder, cost centre and power off.
-  - **Setup**: connection, send defaults, the Bambuddy printer presets, the filament export.
+  - **Filaments**: your own filaments and whether they sync, adding one from a MakerWorld project
+    or a preset, and sending them to Bambuddy.
+  - **Setup**: connection, send defaults, the Bambuddy printer presets.
 - **Bambuddy's own web interface in a Device (Web) tab** next to the Device tab, as OrcaSlicer
   shows Mainsail for a Klipper printer, while one of the plugin's printer presets is selected.
 - **Send choices**: library folder, cost centre (when Bambuddy's billing is on) and *switch the
@@ -338,40 +340,67 @@ When OrcaSlicer has no preset with that id, the slot comes in as a Generic filam
 |---|---|
 | A built-in preset (Bambu's catalogue: Bambu, Generic, SUNLU, PolyTerra, PolyLite, eSUN PLA+, Overture and others) | the matching system preset |
 | A filament of OrcaSlicer's library (Elegoo, FilAr, COEX, addnorth and others) exported by the plugin and imported in Bambuddy | that library preset |
-| An OrcaCloud copy of a library filament ("Save as", e.g. *Elegoo PLA Basic @P1S*), set with *Configure AMS Slot* | the library preset it was copied from |
+| A filament of your own that the **Filaments** page shows as *Syncs*, imported in Bambuddy | that filament, for the nozzle size you have selected |
 | A preset of your own made in OrcaSlicer as a **new** filament and synced through OrcaCloud | that preset |
+| A "Save as" copy, set with *Configure AMS Slot* | the preset it was copied from, or the copy where it is selected already (2.5.0-rc and later). *Make it sync* fixes that |
 | A Bambu Studio preset from Bambu Cloud | that preset, once you import it into OrcaSlicer (*File > Import > Import Configs*) |
 
 Bambuddy does not always put the preset's own id into the slot. *Configure AMS Slot* gives an
 imported preset, or an OrcaCloud copy made with "Save as", a generic id, and a K profile
 calibrated with another filament replaces the slot's id with that filament's (the printer stores
-calibrations by filament). For a slot set to a library filament with *Configure AMS Slot*, the
-plugin reads which preset Bambuddy recorded for the slot and reports that filament to OrcaSlicer
-instead, as long as the printer still reports the id Bambuddy sent with it. The printer keeps its
-id and K profile.
+calibrations by filament). For a slot set to a library filament or to one of your own, with
+*Configure AMS Slot* or by assigning a spool, the plugin reads which preset Bambuddy recorded for
+the slot and reports that filament to OrcaSlicer instead, as long as the printer still reports the
+id Bambuddy sent with it. The printer keeps its id and K profile.
 
-These still come in as Generic:
+This still comes in as Generic:
 
-- **A "Save as" copy whose name is not a library filament plus the printer part.** OrcaSlicer
-  never selects a preset that inherits from another. Use the library filament itself (export
-  below), or create a new filament.
 - **A built-in or Bambu Cloud preset with a K profile of another filament**: OrcaSlicer selects
   the K profile's filament, or Generic when it has no preset for it. Pick a K profile of the same
   filament, or none.
 
-### Export the filaments you use to Bambuddy
+### Your own filaments
+
+OrcaSlicer's sync selects only filaments that stand on their own. A "Save as" copy inherits from
+another preset and is never selected. The **Filaments** page of the Bambuddy tab lists your
+filaments with their state: *Syncs*, *Restart OrcaSlicer* (added, not loaded yet) or *Cannot sync*.
+
+**Add a filament** makes one that syncs:
+
+1. Choose a file, a project from MakerWorld (`.3mf`) or an exported filament preset (`.json`), or
+   pick a preset OrcaSlicer has. For a copy in the list, press **Make it sync** instead.
+2. Give it a name and press **Add filament**.
+3. Restart OrcaSlicer, and import the file in Bambuddy if the page asks for it (see below).
+
+The plugin writes one preset per nozzle size for the models of your Bambuddy printers. OrcaSlicer
+shows them as one filament and switches with the nozzle size. Each starts from OrcaSlicer's own
+preset for that printer and nozzle, and takes over only what the profile changed, so a profile
+made for another printer model can be used. It never replaces a preset you have.
+
+- **Flow limit**: the profile's *max volumetric speed* is used for the nozzle size it was made for.
+  The other sizes keep OrcaSlicer's own limit.
+- **Pressure advance** is off, so the K profile you set in Bambuddy applies. With it on, OrcaSlicer
+  writes its value into the G-code, which overrides the K profile. Tick *Use the value in the
+  profile* to keep it.
+- **Start and end G-code** written for another printer model is left out.
+
+### Send your filaments to Bambuddy
 
 1. In OrcaSlicer, select the printer preset of your Bambuddy printer and tick the filaments you
    use in OrcaSlicer's filament selection.
-2. In the **Bambuddy** tab open **Filaments for Bambuddy** and press **Export ticked filaments**.
-   The plugin writes `bambuddy-filaments.zip` to its storage folder (see
-   [Where settings and secrets are stored](#where-settings-and-secrets-are-stored)); **Show in
-   folder** opens it.
-3. In Bambuddy, open **Profiles > Local > Import** and choose that file.
+   Your own filaments are always included.
+2. In the **Bambuddy** tab open **Filaments** and press **Send to Bambuddy**. The plugin writes
+   `bambuddy-filaments.zip` to its storage folder (see
+   [Where settings and secrets are stored](#where-settings-and-secrets-are-stored)). If Bambuddy
+   has authentication turned off, the plugin imports the file too, and you skip step 3.
+3. In Bambuddy, open **Profiles > Local > Import** and choose that file (**Show the file in its
+   folder** opens the folder).
 4. Set the AMS slots to these presets with *Configure AMS Slot*, or give your spools these presets
    and assign the spools to the slots.
 
-The file holds one preset per filament: the printer-independent version (`@System`) where
+The file holds one preset per filament. For one of your own it has the values for the selected
+nozzle size, or 0.4 mm: Bambuddy needs its name and id, and OrcaSlicer slices with its own presets.
+For a library filament it is the printer-independent version (`@System`) where
 OrcaSlicer has one, named without the printer part (*Elegoo PLA Basic*), with all settings
 resolved and the filament id of OrcaSlicer's library. Filaments Bambuddy already has built in are
 left out. A filament this plugin version does not know (OrcaSlicer added it later) is listed as
@@ -560,11 +589,12 @@ created.
 Without the GitHub connection, update the listing by hand: **Edit plugin**, replace the file,
 bump the version, add the changelog.
 
-Author: Jan Gnip.
+Author: clawntl. The original orca-bambuddy, which this one continues, is by Jan Gnip.
 
 Layout: `bambuddy.py` (REST client), `matching.py`, `sliced3mf.py`, `bambu_dialect.py` (Bambuddy →
 Bambu device JSON), `service.py` (threads, sends, polling, agent logic), `control.py` (queue, plate
-and power controls), `printer_presets.py` (the "- Bambuddy" printer presets), `ui.py` (pages), and
+and power controls), `printer_presets.py` (the "- Bambuddy" printer presets),
+`custom_filaments.py` (your own filaments), `ui.py` (pages), and
 `orca_adapter.py` (the only module that imports OrcaSlicer's `orca` API). See [NOTES.md](NOTES.md)
 for the research behind it.
 

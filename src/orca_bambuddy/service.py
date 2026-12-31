@@ -451,6 +451,9 @@ class Service:
         self.host = host
         self.storage_dir = storage_dir
         self._slot_presets: dict[int, tuple[float, tuple, dict]] = {}  # printer id -> (read at, slot ids, rows)
+        # The user's own filaments, name -> filament_id (custom_filaments.slot_ids). Set on the UI
+        # thread, read by the device thread; replaced as a whole.
+        self.own_filament_ids: dict[str, str] = {}
         self.state = StateStore(storage_dir)
         self.cfg = merge_settings({})
         self.client: BambuddyClient | None = None
@@ -933,10 +936,11 @@ class Service:
     def focus(self, printer_id: int | None) -> None:
         self._focus_printer = printer_id
 
-    def export_filaments(self, collect) -> None:
-        """Write the ticked library filaments for Bambuddy's import (filament_export.py).
+    def export_filaments(self, collect, collect_own=None) -> None:
+        """Write the ticked library filaments and the user's own ones for Bambuddy's import
+        (filament_export.py, custom_filaments.py), and import them where Bambuddy lets us.
 
-        UI thread: ``collect`` reads OrcaSlicer's presets. The file goes to the plugin's storage
+        UI thread: ``collect`` and ``collect_own`` read OrcaSlicer's presets. The file goes to the plugin's storage
         folder, inside OrcaSlicer's data folder, which plugins may write without a prompt
         (PluginAuditManager.cpp, add_global_allowed_root(data_dir())). Anywhere else, creating
         a file asks every time: OrcaSlicer keeps no grant for file creation.
@@ -948,8 +952,10 @@ class Service:
             return
         try:
             candidates = collect()
+            own, copies, unknown_keys = collect_own() if collect_own else ([], [], set())
             os.makedirs(self.storage_dir, exist_ok=True)
-            result = filament_export.export(candidates, os.path.join(self.storage_dir, filament_export.ZIP_NAME))
+            result = filament_export.export(candidates, os.path.join(self.storage_dir, filament_export.ZIP_NAME), own)
+            result.unknown_keys |= unknown_keys
         except Exception as e:  # noqa: BLE001 - plugin API or file errors, shown in the tab
             log.warning("Filament export failed", exc_info=True)
             reply["error"] = f"Export failed: {e}"
@@ -967,8 +973,43 @@ class Service:
             exported=result.exported,
             built_in=len(result.built_in),
             unknown=result.unknown,
+            copies=copies,
         )
         self.host.post_page(reply)
+        if result.exported:
+            self.submit(self.send_filaments, result.content)
+
+    def send_filaments(self, content: bytes) -> None:
+        """Import the exported presets into Bambuddy (worker thread). Its API keys may not do that;
+        the tab then shows how to import the file by hand."""
+        reply = {"type": "filaments_sent", "ok": False, "manual": True, "error": None}
+        client = self.client
+        if client is None:
+            reply["error"] = self.client_problem or "Bambuddy is not set up yet."
+        else:
+            try:
+                result = client.import_local_presets(filament_export.ZIP_NAME, content)
+                errors = [str(e) for e in result.get("errors") or []]
+                reply.update(ok=not errors, manual=False, imported=result.get("imported") or 0,
+                             skipped=result.get("skipped") or 0, error="; ".join(errors[:3]) or None)
+            except BambuddyError as e:
+                if e.status not in (401, 403):  # those: a key without the right, the normal case
+                    reply["error"] = e.message
+        self.host.post_page(reply)
+        self.local_filaments()
+
+    def local_filaments(self) -> None:
+        """Tell the tab which filaments Bambuddy has imported (worker thread)."""
+        client = self.client
+        if client is None:
+            return
+        try:
+            names = client.local_filament_names()
+        except BambuddyError as e:
+            log.info("Imported filaments of Bambuddy not read: %s", e.message)
+            return
+        self.host.post_page({"type": "filaments_remote",
+                             "names": sorted({filament_export.filament_name(n).casefold() for n in names})})
 
     def show_filament_export(self) -> None:
         """Open the folder of the exported .zip in the file manager. Call it on the UI thread."""
@@ -1380,7 +1421,7 @@ class Service:
         else:  # no second request (and timeout) while Bambuddy does not answer
             slot_presets = (self._slot_presets.get(printer["id"]) or (0, (), {}))[2]
         a.sequence += 1
-        a.emit("local_message", dev, bd.push_status(status, a.sequence, a.dual[dev], slot_presets))
+        a.emit("local_message", dev, bd.push_status(status, a.sequence, a.dual[dev], slot_presets, self.own_filament_ids))
 
     def slot_presets(self, client: BambuddyClient, printer_id: int, status: dict) -> dict:
         """Bambuddy's slot presets of a printer, for the filament ids the Device tab reports.

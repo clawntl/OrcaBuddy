@@ -13,6 +13,7 @@ from __future__ import annotations
 # zipfile needs cp437. Import them while the plugin loads. On the plugin's threads,
 # OrcaSlicer 2.5.0-beta refuses the bytecode-cache write of a first import and queues a
 # permission prompt for a target-less "open" (see NOTES.md).
+import base64
 import encodings.cp437  # noqa: F401
 import encodings.idna  # noqa: F401
 import json
@@ -21,17 +22,18 @@ import os
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 
 import orca
 
 from . import bambu_dialect as bd
-from . import filament_export, printer_presets
+from . import custom_filaments, filament_export, printer_presets
 from . import service as svc
 from . import ui
 from .camera_relay import RELAY_ORIGIN
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 AGENT_CAPABILITY = "Bambuddy printer agent"
 PAGE_CAPABILITY = "Bambuddy"
 AGENT_NOT_STARTED = (
@@ -39,6 +41,8 @@ AGENT_NOT_STARTED = (
     "ready, so the Device tab does not list your Bambuddy printers. Select another printer "
     "preset and then this one again."
 )
+
+OWN_FILAMENTS_TTL_S = 30  # how often OrcaSlicer's presets are read again for the slots' filament ids
 
 log = logging.getLogger("orca_bambuddy")
 if not log.handlers:
@@ -112,6 +116,7 @@ class Runtime:
         self.users = 0
         self.network_grant: str | None = None  # see declare_permissions()
         self.inactive_reported = False  # see BambuddyAgent._check_live()
+        self.own_ids_read = 0.0
 
     @property
     def stopped(self) -> bool:
@@ -145,6 +150,17 @@ class Runtime:
             stored = {}
         if svc.merge_settings(stored) != self.service.cfg:
             self.service.configure(stored)
+
+    def refresh_own_filaments(self, max_age: float = 0.0) -> None:
+        """Tell the service which filaments the user has made (call on the UI thread)."""
+        now = time.monotonic()
+        if self.service is None or (max_age and self.own_ids_read and now - self.own_ids_read < max_age):
+            return
+        self.own_ids_read = now
+        try:
+            self.service.own_filament_ids = custom_filaments.slot_ids(user_filaments())
+        except Exception:  # noqa: BLE001 - slots then sync as without own filaments
+            log.warning("OrcaSlicer's user filaments not read", exc_info=True)
 
     def save_settings(self, update: dict) -> tuple[bool, str]:
         if self.agent is None or self.service is None:
@@ -342,6 +358,81 @@ def library_filament_candidates() -> list[filament_export.Candidate]:
     return found
 
 
+_FILE_IDS: dict[str, tuple[float, str]] = {}  # preset file -> (mtime, filament_id)
+
+
+def _preset_file_id(path: str) -> str:
+    """The filament_id in a user preset's file. The plugin API has no accessor for
+    Preset::filament_id; Preset::save writes it for a preset that inherits from nothing."""
+    try:
+        mtime = os.stat(path).st_mtime
+        known = _FILE_IDS.get(path)
+        if known is None or known[0] != mtime:
+            data = custom_filaments.read_preset_file(path)
+            known = _FILE_IDS[path] = (mtime, custom_filaments.file_filament_id(data))
+        return known[1]
+    except OSError:
+        return ""
+
+
+def _read_config(preset) -> dict:
+    return {key: preset.config_value(key) for key in preset.config_keys()}
+
+
+def _printers_of(preset) -> list[str]:
+    return filament_export.unescape_strings(preset.config_value("compatible_printers") or "")
+
+
+def _user_filament(preset) -> custom_filaments.UserFilament:
+    inherits = filament_export.unescape_string(preset.config_value("inherits") or "")
+    return custom_filaments.UserFilament(
+        preset.name, inherits, "" if inherits or not preset.file else _preset_file_id(preset.file),
+        bool(preset.is_compatible), _printers_of(preset), lambda: _read_config(preset),
+    )
+
+
+def user_filaments() -> list[custom_filaments.UserFilament]:
+    """The filament presets the user made or imported (UI thread)."""
+    filaments = orca.host.preset_bundle().filaments
+    found = []
+    for i in range(filaments.size()):
+        preset = filaments.preset(i)
+        if not (preset.is_system or preset.is_default or preset.is_project_embedded):
+            found.append(_user_filament(preset))
+    return found
+
+
+def system_filaments() -> list[custom_filaments.SystemFilament]:
+    """All of OrcaSlicer's own filament presets, ticked or not, for any printer (UI thread)."""
+    filaments = orca.host.preset_bundle().filaments
+    found = []
+    for i in range(filaments.size()):
+        preset = filaments.preset(i)
+        if preset.is_system:
+            found.append(custom_filaments.SystemFilament(
+                preset.name, lambda preset=preset: _printers_of(preset), lambda preset=preset: _read_config(preset)))
+    return found
+
+
+def filament_source(name: str) -> custom_filaments.Source:
+    """A filament preset OrcaSlicer has loaded, as the source of a new one (UI thread)."""
+    filaments = orca.host.preset_bundle().filaments
+    presets = {}
+    for i in range(filaments.size()):
+        preset = filaments.preset(i)
+        presets.setdefault(preset.name, preset)
+    preset = presets.get(name)
+    if preset is None:
+        raise custom_filaments.FilamentError(f"OrcaSlicer no longer has the preset {name}.")
+    filament = _user_filament(preset)
+    if preset.is_system:  # its own parent is a base preset OrcaSlicer does not list
+        filament.inherits = ""
+        parent = preset
+    else:
+        parent = presets.get(filament.inherits) if filament.inherits else None
+    return custom_filaments.loaded_source(filament, _read_config(parent) if parent is not None else None)
+
+
 def printer_preset_context() -> dict:
     """OrcaSlicer's printer presets and the user preset folder it loads them from (UI thread).
 
@@ -483,6 +574,7 @@ class BambuddyAgent(orca.printer_agent.PrinterAgentBase):
         RUNTIME.reload_config()
         self.service.ensure_started()
         log.info("start_discovery(start=%s)", start)
+        RUNTIME.refresh_own_filaments(OWN_FILAMENTS_TTL_S)
         self.service.agent.live = bool(start)
         self.service.agent.next_announce = 0.0
         return True
@@ -498,6 +590,7 @@ class BambuddyAgent(orca.printer_agent.PrinterAgentBase):
         RUNTIME.reload_config()
         self.service.ensure_started()
         log.info("connect_printer(%s)", params.dev_id)
+        RUNTIME.refresh_own_filaments(OWN_FILAMENTS_TTL_S)
         self.service.agent.connected = params.dev_id
         self.service.submit_device(self.service.agent_connect, params.dev_id, params.password)
         return bd.OK
@@ -601,6 +694,7 @@ class BambuddyPage(orca.pages.PagesPluginCapabilityBase):
     def __init__(self):
         super().__init__()
         self.service = None
+        self.file_sources = []  # the filaments of the file chosen under "Add a filament"
 
     def get_name(self):
         return PAGE_CAPABILITY
@@ -632,6 +726,8 @@ class BambuddyPage(orca.pages.PagesPluginCapabilityBase):
             s.page_heartbeat(True)
         elif kind == "heartbeat":
             s.page_heartbeat(bool(data.get("visible")))
+            if data.get("visible"):
+                RUNTIME.refresh_own_filaments(OWN_FILAMENTS_TTL_S)
         elif kind == "save_settings":
             ok, error = RUNTIME.save_settings(data.get("settings") or {})
             self.post_message(
@@ -650,7 +746,13 @@ class BambuddyPage(orca.pages.PagesPluginCapabilityBase):
         elif kind == "open_bambuddy":
             s.open_bambuddy()
         elif kind == "export_filaments":
-            s.export_filaments(library_filament_candidates)
+            self.export_filaments()
+        elif kind == "filaments":
+            self.show_filaments()
+        elif kind == "read_filament_file":
+            self.read_filament_file(data)
+        elif kind == "add_filament":
+            self.add_filament(data)
         elif kind == "show_filament_export":
             s.show_filament_export()
         elif kind == "list_exports":
@@ -675,6 +777,107 @@ class BambuddyPage(orca.pages.PagesPluginCapabilityBase):
             s.submit(s.printer_action, data)
         elif kind == "presets":
             self.printer_presets(data.get("action"))
+
+    # -- the user's own filaments (custom_filaments.py). UI thread throughout: the presets are read
+    # from OrcaSlicer, and its data folder may be read and written from here without a prompt
+    # (PluginAuditManager.cpp, add_global_allowed_root(data_dir())).
+    def own_filaments(self, user_dir=None):
+        """Those OrcaSlicer has, and those the plugin wrote that it loads at its next start."""
+        filaments = user_filaments()
+        names = self.service.state.data.get("filaments") or []
+        loaded = {f.name for f in filaments}
+        waiting = [n for n in names if n not in loaded]
+        if waiting:
+            user_dir = user_dir or printer_preset_context().get("user_dir")
+            if user_dir:
+                filaments += custom_filaments.not_loaded(user_dir, waiting, loaded)
+        return filaments
+
+    def export_filaments(self):
+        self.service.export_filaments(
+            library_filament_candidates, lambda: custom_filaments.export_presets(self.own_filaments()))
+
+    def show_filaments(self):
+        reply = {"type": "filaments", "rows": [], "sources": [], "error": None}
+        try:
+            RUNTIME.refresh_own_filaments()
+            reply["rows"] = custom_filaments.overview(self.own_filaments())
+            filaments = orca.host.preset_bundle().filaments
+            for i in range(filaments.size()):
+                p = filaments.preset(i)
+                if p.is_default or not (p.is_compatible or p.is_project_embedded) or (p.is_system and not p.is_visible):
+                    continue
+                group = "project" if p.is_project_embedded else "system" if p.is_system else "own"
+                reply["sources"].append({"preset": p.name, "group": group, "suggest": custom_filaments.suggest_name(p.name)})
+            self.service.submit(self.service.local_filaments)
+        except Exception as e:  # noqa: BLE001 - e.g. a preset API missing in this OrcaSlicer
+            log.exception("Filament list failed")
+            reply["error"] = f"Could not read OrcaSlicer's filaments: {e}"
+        self.post_message(reply)
+
+    def read_filament_file(self, data):
+        """The filaments of a file: the page sends the settings it cut out of it, or a path."""
+        reply = {"type": "filament_file", "file": str(data.get("file") or ""), "filaments": [], "error": None}
+        self.file_sources = []
+        try:
+            if data.get("path"):
+                path = os.path.expanduser(str(data["path"]).strip().strip('"'))
+                reply["file"] = os.path.basename(path)
+                content = custom_filaments.read_file(path)
+            else:
+                raw = base64.b64decode(str(data.get("raw") or ""), validate=True)
+                content = custom_filaments.inflate_entry(raw, int(data.get("method") or 0))
+            self.file_sources = custom_filaments.parse_sources(content)
+            reply["filaments"] = [{"name": custom_filaments.suggest_name(s.name), "parent": filament_export.filament_name(s.parent),
+                                   "printer": s.printers[0] if s.printers else ""} for s in self.file_sources]
+        except (OSError, ValueError) as e:  # FilamentError is a ValueError
+            reply["error"] = str(e)
+        self.post_message(reply)
+
+    def add_filament(self, data):
+        """Make a filament that syncs: one preset per nozzle size of the Bambuddy printers."""
+        s = self.service
+        reply = {"type": "filament_added", "ok": False, "error": None, "notes": []}
+        try:
+            models = [p.get("model") for p in s._printers if p.get("is_active", True)]
+            if not models:
+                raise ValueError("No printers from Bambuddy yet. Check the connection on the Printers page.")
+            ctx = printer_preset_context()
+            if ctx.get("error"):
+                raise ValueError(ctx["error"])
+            if data.get("preset"):
+                source = filament_source(str(data["preset"]))
+            else:
+                index = data.get("index")
+                if type(index) is not int or not 0 <= index < len(self.file_sources):
+                    raise ValueError("Choose the file again.")
+                source = self.file_sources[index]
+            printers = printer_presets.plan(models, ctx["presets"], {}, set())
+            existing = self.own_filaments(ctx["user_dir"])
+            made = custom_filaments.make(source, data.get("name") or source.name, printers, system_filaments(), existing,
+                                         keep_pressure_advance=data.get("keep_pa") is True)
+            written, there = custom_filaments.write(ctx["user_dir"], made.presets, {f.name for f in existing})
+            if not written:
+                raise ValueError(f"You already have a filament called {made.name} for these printers. Choose another name, "
+                                 "or delete it in OrcaSlicer first.")
+            if s.storage_dir:
+                os.makedirs(s.storage_dir, exist_ok=True)  # else state.json is not saved
+            s.state.data["filaments"] = sorted({*(s.state.data.get("filaments") or []), *written})
+            s.state.save()
+            log.info("Filament %s (%s): %d presets written, %d there already", made.name, made.filament_id, len(written), len(there))
+            if there:
+                made.notes.append(f"{len(there)} nozzle size(s) existed already and were left as they are.")
+            reply.update(ok=True, name=made.name, notes=made.notes,
+                         nozzles=custom_filaments.nozzles_of(written))
+        except (OSError, ValueError) as e:
+            reply["error"] = str(e)
+        except Exception as e:  # noqa: BLE001 - e.g. a preset API missing in this OrcaSlicer
+            log.exception("Adding a filament failed")
+            reply["error"] = f"Could not add the filament: {e}"
+        self.post_message(reply)
+        if reply["ok"]:
+            self.show_filaments()
+            self.export_filaments()
 
     def printer_presets(self, action=None):
         """The "- Bambuddy" printer presets (printer_presets.py). UI thread: the presets are
