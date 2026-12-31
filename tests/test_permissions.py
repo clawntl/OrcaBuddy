@@ -337,6 +337,27 @@ class AgentNotStartedTest(unittest.TestCase):
         self.assertEqual([lvl for lvl, _ in self.host.notes], ["warning"])
         self.assertIn("Select another printer preset", self.host.notes[0][1])
 
+    def test_send_dialog_clears_the_plate_and_stays_open(self):
+        posted, opened = [], {}
+
+        def create_window(**kw):
+            opened.update(kw)
+            return types.SimpleNamespace(post=posted.append)
+
+        def cancelled():  # called while the dialog waits: the user clicks the button, then sends
+            if not posted:
+                opened["on_message"]({"type": "clear_plate"})
+            else:
+                opened["on_submit"]({"action": "print"})
+            return False
+
+        self.adapter.orca.host.ui = types.SimpleNamespace(create_window=create_window, WINDOW_MODAL=1)
+        options = {"plate": {"can_clear": True}, "clear_plate": lambda reply: reply(True, "Plate marked as cleared.")}
+        answer = self.adapter.choose_action("cube", "P1S", "print", options, cancelled)
+        self.assertEqual(answer, {"action": "print"})
+        self.assertEqual(posted, [{"type": "plate", "ok": True, "message": "Plate marked as cleared."}])
+        self.assertIn('"can_clear": true', opened["html"])
+
     def test_silent_when_started_or_not_selected(self):
         self.agent.start_discovery(True, False)
         self.agent.service.stop()

@@ -28,6 +28,16 @@ _STYLE = r"""
   body button.danger { color: var(--bad); }
   body button.armed { background: var(--bad); border-color: var(--bad); color: #fff; }
   body button.sm { padding: 2px 9px; font-size: 12px; }
+  /* Bambuddy's "Mark plate as cleared" button and plate label (PrintersPage.tsx). */
+  :root { --plate: #a16207; --plate-bg: #fef9c3; --plate-line: #fde047; }
+  [data-orca-theme=dark], [data-theme=dark] { --plate: #facc15; --plate-bg: rgba(234,179,8,.2); --plate-line: rgba(250,204,21,.4); }
+  body button.plate { width: 100%; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 12px;
+                      border-radius: 8px; font-size: 12px; font-weight: 500; color: var(--plate); background: var(--plate-bg); border-color: var(--plate-line); }
+  body button.plate:hover:enabled { background: rgba(234,179,8,.3); border-color: var(--plate-line); }
+  body button.plate.armed { color: #fff; background: var(--bad); border-color: var(--bad); }
+  body button.plate svg { width: 18px; height: 14px; flex: none; }
+  .platepill { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 10px; font-weight: 500; color: var(--plate); background: var(--plate-bg); }
+  .platepill.clear { color: var(--bb); background: var(--bb-soft); }
   body button.icon { padding: 3px 7px; min-width: 28px; }
   body button:disabled { opacity: .45; cursor: default; }
   body input[type=text], body input[type=password], body input[type=number], body select, body textarea {
@@ -376,6 +386,12 @@ _PAGE_SETUP = r"""
 <script>
 """
 
+# A build plate in a frame, in the spirit of Bambuddy's icon.
+_PLATE_ICON_JS = r"""
+const PLATE_ICON = '<svg viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M7.5 5h9l3 6.5h-15z"/><path d="M4.5 11.5h15v2.3h-15z"/><path d="M1 4V1h3M20 1h3v3M23 14v3h-3M4 17H1v-3" stroke-width="1.3"/></svg>';
+"""
+
 _PAGE_JS = r"""
 const $ = id => document.getElementById(id);
 const post = m => orca.postMessage(m);
@@ -410,9 +426,9 @@ document.querySelectorAll("nav .tab").forEach(b => b.onclick = () => show(b.data
 // ---- two-step confirmation for anything that cannot be undone ----
 function confirmed(btn) {
   if (!btn.dataset.confirm) return true;
-  if (btn.classList.contains("armed")) { btn.classList.remove("armed"); btn.textContent = btn.dataset.label; return true; }
-  btn.dataset.label = btn.textContent; btn.textContent = btn.dataset.confirm; btn.classList.add("armed");
-  setTimeout(() => { if (btn.classList.contains("armed")) { btn.classList.remove("armed"); btn.textContent = btn.dataset.label; } }, 4000);
+  if (btn.classList.contains("armed")) { btn.classList.remove("armed"); btn.innerHTML = btn.dataset.label; return true; }
+  btn.dataset.label = btn.innerHTML; btn.textContent = btn.dataset.confirm; btn.classList.add("armed");
+  setTimeout(() => { if (btn.classList.contains("armed")) { btn.classList.remove("armed"); btn.innerHTML = btn.dataset.label; } }, 4000);
   return false;
 }
 
@@ -440,8 +456,9 @@ function printerCard(p) {
   if (temps.length && p.online) h += `<div class="meta muted small">${temps.join("<span>&middot;</span>")}</div>`;
   for (const e of p.errors) h += `<div class="strip err small">${esc(e.text || "HMS " + e.code)}</div>`;
   if (p.awaiting_plate_clear) {
-    h += `<div class="strip warn small"><span class="grow">Waiting for the plate to be cleared.</span>` +
-      (p.can_clear_plate ? `<button class="sm" data-act="clear_plate" data-pid="${p.id}" data-confirm="Confirm: plate is clear">Plate is clear</button>` : "") + `</div>`;
+    h += p.can_clear_plate ?
+      `<button class="plate" data-act="clear_plate" data-pid="${p.id}" data-confirm="Click again: the plate is empty">${PLATE_ICON}Mark plate as cleared</button>` :
+      `<div class="strip warn small">Waiting for the plate to be cleared.</div>`;
   }
   const pw = p.power;
   if (pw) {
@@ -820,7 +837,7 @@ orca.onMessage(m => {
     if (m.skipped) parts.push(`${m.skipped} there already`);
     const sent = m.ok ? `<div class="ok">${parts.join(", ")}.</div>` : m.manual ?
       `<div class="strip plain"><div>${m.error ? esc(m.error) + " " : ""}<b>One step left:</b> Bambuddy lets no API key add presets, so import the file yourself.
-        In Bambuddy open <i>Profiles &gt; Local &gt; Import</i> and choose <b>bambuddy-filaments.zip</b>
+        In Bambuddy open <i>Profiles &gt; Local Profiles &gt; Import Profiles</i> and choose <b>bambuddy-filaments.zip</b>
         (<i>Show the file in its folder</i>).</div></div>` :
       `<div class="error">Bambuddy could not import everything: ${esc(m.error)}</div>`;
     $("fil-sent").innerHTML = sent;
@@ -872,6 +889,7 @@ PAGE_HTML = (
     + _PAGE_SETUP
     + _SETTINGS_JS
     + _THEME_JS
+    + _PLATE_ICON_JS
     + _PAGE_JS
     + "</script></body></html>"
 )
@@ -880,6 +898,9 @@ PAGE_HTML = (
 _CHOOSER_BODY = r"""</head><body style="padding:14px 18px">
 <div class="pname" id="title"></div>
 <div id="where" class="muted small" style="margin-top:2px"></div>
+<div id="busy" class="strip plain" style="display:none"><div></div></div>
+<button id="clear" class="plate" style="display:none"></button>
+<div id="plate-note" class="small" style="margin-top:6px"></div>
 <div class="form" style="margin-top:14px">
   <label>Action</label>
   <div class="actions">
@@ -907,6 +928,38 @@ function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;"
 const preset = ctx.preset || {}, billing = ctx.billing || {}, centers = billing.cost_centers || [];
 $("title").textContent = ctx.file;
 $("where").textContent = "Bambuddy printer: " + ctx.target;
+if (ctx.busy) {
+  const m = Math.round(ctx.busy.remaining_min || 0), left = m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+  $("busy").style.display = "";
+  $("busy").firstElementChild.innerHTML = `<b>${esc(ctx.target)} is printing</b>${m > 0 ? `, ${left} left` : ""}. <b>Print now</b> starts this job by itself
+    when the printer is free, <b>Add to queue</b> waits until you press Start.`;
+}
+if (ctx.plate) {
+  const btn = $("clear"), note = $("plate-note"), pill = document.createElement("span");
+  $("where").append(pill);
+  const label = clear => { pill.className = "platepill" + (clear ? " clear" : ""); pill.textContent = clear ? "Plate Clear" : "Plate not Clear"; };
+  // Two clicks, as in the Bambuddy tab: a waiting job may start at once.
+  let armed = 0;
+  const reset = () => { clearTimeout(armed); armed = 0; btn.classList.remove("armed"); btn.innerHTML = PLATE_ICON + "Mark plate as cleared"; };
+  label(false); reset();
+  btn.style.display = "";
+  btn.title = `Bambuddy starts nothing on ${ctx.target} until the plate is marked as cleared.`;
+  if (!ctx.plate.can_clear) {
+    btn.disabled = true; note.className = "small muted";
+    note.textContent = "Mark it in Bambuddy, or give the API key the Control Printer permission.";
+  }
+  btn.onclick = () => {
+    if (!armed) { btn.innerHTML = PLATE_ICON + "Click again: the plate is empty"; btn.classList.add("armed"); armed = setTimeout(reset, 4000); return; }
+    reset(); btn.disabled = true; note.textContent = "";
+    orca.postMessage({type: "clear_plate"});
+  };
+  orca.onMessage(m => {
+    if (m.type !== "plate") return;
+    btn.disabled = false;
+    if (m.ok) { label(true); btn.style.display = "none"; }
+    else { note.className = "small error"; note.textContent = m.message; }
+  });
+}
 (document.querySelector(`input[value=${preset.action || ctx.default}]`) || document.querySelector("input[value=print]")).checked = true;
 $("folder").innerHTML = '<option value="0">Top level</option>' + (ctx.folders || []).map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join("");
 $("folder").value = String(preset.folder_id || 0);
@@ -935,13 +988,16 @@ $("cancel").onclick = () => orca.submit({action: null});
 
 def chooser_html(context: dict) -> str:
     """The choices of one Print/Send. ``context``: file, target, default, preset (the choice
-    made without asking), folders, billing, plug (bool)."""
+    made without asking), folders, billing, plug (bool), busy (None, or progress and
+    remaining_min of the running print), plate (None, or can_clear while Bambuddy waits for a
+    cleared plate)."""
     return (
         "<!doctype html><html><head><meta charset='utf-8'>"
         + _STYLE
         + _CHOOSER_BODY
         + json.dumps(context).replace("</", "<\\/")
-        + _CHOOSER_JS
+        + ";" + _PLATE_ICON_JS
+        + _CHOOSER_JS.lstrip(";")
         + _THEME_JS
         + "</script></body></html>"
     )

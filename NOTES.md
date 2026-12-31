@@ -653,9 +653,30 @@ favour of Device (Web), at the user's request (2026-12-11). What was learned:
 | Activating the plugin mid-session registers the agent but does not make it live for the already-selected preset. | README: restart, or re-select the preset. |
 | 2.5.0-alpha: at startup the preset's agent can be looked up before the plugin registers it, and is not looked up again. | A one-time notification asks to re-select the preset (see "Agent not started at startup"). |
 
+### Sending to a busy printer
+
+`SelectMachineDialog::update_show_status` (`SelectMachine.cpp`) shows "The printer is busy with another
+print job." and disables Send while `MachineObject::is_in_printing()`, i.e. while the `gcode_state` the
+agent reports is RUNNING, PAUSE, PREPARE or SLICING. The Send dialog (`SendToPrinter.cpp`) has no such
+check, and nothing lets an agent say that it queues. So the plugin reports IDLE for a busy printer,
+except while the Device tab is on screen: there the state drives the progress display. `MonitorPanel`
+updates every second only while it is shown (`Monitor.cpp`, `Show`, `on_timer`) and each update of its
+status page reads the camera URL (`MediaPlayCtrl::SetMachineObject`), so a call of `get_camera_url`
+within `DEVICE_TAB_TIMEOUT_S` means it is visible. A change of that pushes a status at once. The print
+dialog re-evaluates the state every 200 ms (`LIST_REFRESH_INTERVAL`). Same code in 2.5.0-alpha, beta,
+rc, 2.5.3 and 2.5.5. Side effects: `PrintStateChanged` lifecycle events fire when the tab is opened or
+left during a print, and the multi-device page shows the printer as idle.
+
+The dialog also shows when Bambuddy waits for a cleared plate (`awaiting_plate_clear`, with
+`require_plate_clear` on) and can confirm it: the page posts a message (`on_message` of
+`create_window`, all versions above), the send thread clears the plate, `UiWindow.post` reports back.
+The dialog stays open. The check reads the status anew, not the Device tab's last one. Bambuddy 1.4 has a
+per-printer `require_plate_clear` (null: the general setting), `PrintersPage.tsx`. The button follows the
+look and wording of Bambuddy's; the icon is our own drawing (Bambuddy is AGPL-3.0).
+
 ## Verification log
 
-Automated (`python3 -m unittest discover -s tests`): 211 tests, 6 of them live tests that skip
+Automated (`python3 -m unittest discover -s tests`): 253 tests, 6 of them live tests that skip
 without `BAMBUDDY_TEST_URL`. They cover:
 - the REST client against a scripted HTTP server: headers, every error class including Cloudflare
   redirect, 403 and 413, timeouts, refused connections, multipart streaming, cancel, camera token
@@ -886,3 +907,15 @@ assignment (`P...`) and one set with Configure AMS Slot (`GFG99`) both report th
 which selects the preset for each of the four nozzle sizes; before, the second was Generic PETG.
 Not yet checked in OrcaSlicer: that it loads the written presets, the file button in its web view on
 each platform (hence the path field), and Sync filaments itself.
+
+Docs (2026-12-31): the menu and option names in the guides were checked against the sources of
+OrcaSlicer 2.5.5 (`BBLTopbar.cpp`, `MainFrame.cpp`, `Preferences.cpp`, `PluginsDialog.cpp`,
+`PrintConfig.cpp`) and Bambuddy 1.4.1 (`en.ts`), the quoted messages against the plugin's code.
+`PrinterAgentPluginCapability.cpp` is identical in 2.5.0 and 2.5.5. The pictures are the pages of
+`ui.py` in headless Chrome with the theme OrcaSlicer injects (`tools/docs_screenshots.py`), not
+captures of OrcaSlicer.
+
+Busy printer (2026-12-31), reported by the user with OrcaSlicer's "busy with another print job" on a
+printing P1S: fixed as described under "Sending to a busy printer". Unit tests and the source of the
+five versions, then by the user in OrcaSlicer on Windows: the plugin's dialog opened for the printing
+P1S. The plate notice and button were added after that and checked in unit tests and Chrome only.

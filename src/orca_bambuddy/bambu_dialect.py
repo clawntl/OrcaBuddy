@@ -367,13 +367,26 @@ def dual_fields(status: dict, slot_ids: dict | None = None) -> dict:
     }
 
 
+# MachineObject::is_in_printing_status (DeviceManager.cpp).
+BUSY_STATES = ("RUNNING", "PAUSE", "PREPARE", "SLICING")
+
+
+def is_busy(status: dict | None) -> bool:
+    return bool(status) and bool(status.get("connected")) and status.get("state") in BUSY_STATES
+
+
 def push_status(status: dict, sequence: int, dual: bool = False, slot_presets: dict | None = None,
-                own_ids: dict | None = None) -> str:
+                own_ids: dict | None = None, accept_jobs: bool = False) -> str:
     """A full push_status message from Bambuddy's GET /printers/{id}/status (and its
-    GET /printers/{id}/slot-presets, see slot_filament_ids)."""
+    GET /printers/{id}/slot-presets, see slot_filament_ids).
+
+    ``accept_jobs`` reports a printing printer as idle: OrcaSlicer's print dialog disables Send
+    for a busy one (SelectMachineDialog::update_show_status), but Bambuddy queues the job."""
     slot_ids = slot_filament_ids(slot_presets, own_ids)
     temps = status.get("temperatures") or {}
     state = status.get("state") if status.get("connected") else None
+    if accept_jobs and is_busy(status):
+        state = "IDLE"
     p: dict = {
         "command": "push_status",
         "msg": 0,
