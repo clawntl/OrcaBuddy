@@ -930,3 +930,6 @@ Busy printer (2026-12-31), reported by the user with OrcaSlicer's "busy with ano
 printing P1S: fixed as described under "Sending to a busy printer". Unit tests and the source of the
 five versions, then by the user in OrcaSlicer on Windows: the plugin's dialog opened for the printing
 P1S. The plate notice and button were added after that and checked in unit tests and Chrome only.
+
+Rename to OrcaBuddy (2026-12-31): the user installed the build in OrcaSlicer on Windows and reported that it
+works.
